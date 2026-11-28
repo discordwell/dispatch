@@ -116,6 +116,9 @@
   flex-direction: column;
   gap: 12px;
   align-items: center;
+  /* a fixed column, so a wider readout never slides the hold sideways under the pointer */
+  flex: none;
+  width: 300px;
 }
 .pack-grid {
   position: relative;
@@ -204,7 +207,9 @@
   font-family: var(--font-mono);
   font-size: 0.82rem;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
 }
 .pack-readout b {
   color: var(--brass-0);
@@ -351,8 +356,11 @@
     gap: 10px;
     padding: 10px 12px;
   }
+  .pack-grid-wrap {
+    width: auto;
+  }
   .pack-readout {
-    gap: 12px;
+    gap: 4px 12px;
     font-size: 0.78rem;
   }
   .pack-tray {
