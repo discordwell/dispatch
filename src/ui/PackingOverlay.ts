@@ -615,7 +615,14 @@ function pieceEl(item: PolyominoItem, rot: Rotation, flipped: boolean, cellPx: n
   el.className = 'ppiece';
   el.style.width = `${w * cellPx}px`;
   el.style.height = `${h * cellPx}px`;
+  // Edges shared with the piece's own cells get no border or rounding, so each crate reads as
+  // one block and two crates of the same colour still show a seam between them.
+  const has = new Set(cells.map((c) => `${c.x},${c.y}`));
   for (const c of cells) {
+    const up = has.has(`${c.x},${c.y - 1}`);
+    const right = has.has(`${c.x + 1},${c.y}`);
+    const down = has.has(`${c.x},${c.y + 1}`);
+    const left = has.has(`${c.x - 1},${c.y}`);
     const cell = document.createElement('div');
     cell.className = 'piece-cell';
     cell.style.left = `${c.x * cellPx}px`;
@@ -623,6 +630,13 @@ function pieceEl(item: PolyominoItem, rot: Rotation, flipped: boolean, cellPx: n
     cell.style.width = `${cellPx}px`;
     cell.style.height = `${cellPx}px`;
     cell.style.background = color;
+    if (up) cell.style.borderTopWidth = '0';
+    if (right) cell.style.borderRightWidth = '0';
+    if (down) cell.style.borderBottomWidth = '0';
+    if (left) cell.style.borderLeftWidth = '0';
+    const r = (a: boolean, b: boolean): string => (a || b ? '0' : '5px');
+    cell.style.borderRadius = `${r(up, left)} ${r(up, right)} ${r(down, right)} ${r(down, left)}`;
+    if (up) cell.style.boxShadow = 'none';
     el.appendChild(cell);
   }
   return el;
