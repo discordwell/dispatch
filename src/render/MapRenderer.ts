@@ -78,6 +78,7 @@ export class MapRenderer {
   private effects = new Effects();
   private mapImg: CanvasImageSource | null = null;
   private mapReady = false;
+  private still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -146,7 +147,7 @@ export class MapRenderer {
         if (r.expiresAtMs - s.clockMs < 15_000) urgent.add(r.originId);
       }
     }
-    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    const pulse = this.still.matches ? 1 : 0.5 + 0.5 * Math.sin(performance.now() / 220);
     const invite = inviteDocks(s);
 
     // routes (beneath nodes) — the full multi-stop milk-run polyline
