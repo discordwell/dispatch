@@ -31,9 +31,9 @@ export interface PackingCallbacks {
 /**
  * The cargo puzzle, now dock-scoped: the tray holds the items of EVERY active order at the
  * dock, grouped and colored by destination. Pack any subset across orders into one hold;
- * the ship then milk-runs to each destination, auto-unloading as it goes. Click a manifest
- * piece to pick it up; move over the hold; R/F rotate/flip; click to place; click a placed
- * piece to lift it. The sim keeps running underneath — the live clock makes dawdling cost you.
+ * the ship then milk-runs to each destination, auto-unloading as it goes. Drag a manifest
+ * piece onto the hold, or click/tap it and then a cell; R/F or the buttons rotate/flip; press a
+ * placed piece to lift it. The sim keeps running underneath — the live clock makes dawdling cost you.
  */
 export class PackingOverlay {
   readonly el: HTMLElement;
