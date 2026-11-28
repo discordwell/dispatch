@@ -1,8 +1,8 @@
-import { boundingBox, orientedCells } from '../core/polyomino';
+import { boundingBox, gripCell, orientedCells } from '../core/polyomino';
 import { buildOccupancy, canPlace, cellAtPoint, fillRatio, idx, pieceAt } from '../core/packing';
 import { computePayout, loadedValue } from '../core/payout';
 import { activeRequestsAt } from '../state/actions';
-import type { GameState, Placement, PolyominoItem, Rotation } from '../core/types';
+import type { Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
 import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
 
@@ -16,6 +16,8 @@ interface Held {
   itemId: string;
   rot: Rotation;
   flipped: boolean;
+  /** The piece's own cell under the pointer (oriented frame). */
+  grip: Cell;
 }
 
 export interface PackingCallbacks {
@@ -336,8 +338,18 @@ export class PackingOverlay {
     this.positionGhost();
   }
 
+  /** Over the hold the ghost sits on the cells it would fill; elsewhere it hangs from its grip. */
   private positionGhost(): void {
-    this.ghostEl.style.transform = `translate(${this.pointer.x}px, ${this.pointer.y}px)`;
+    if (!this.held) return;
+    const origin = this.heldOrigin();
+    let x = this.pointer.x - (this.held.grip.x + 0.5) * this.cell;
+    let y = this.pointer.y - (this.held.grip.y + 0.5) * this.cell;
+    if (origin) {
+      const r = this.gridEl.getBoundingClientRect();
+      x = r.left + this.gridEl.clientLeft + origin.x * this.cell;
+      y = r.top + this.gridEl.clientTop + origin.y * this.cell;
+    }
+    this.ghostEl.style.transform = `translate(${x}px, ${y}px)`;
   }
 
   // ── geometry helpers ─────────────────────────────────────────────────────────
@@ -347,6 +359,12 @@ export class PackingOverlay {
     const r = this.gridEl.getBoundingClientRect();
     const origin = { x: r.left + this.gridEl.clientLeft, y: r.top + this.gridEl.clientTop };
     return cellAtPoint(this.pointer, origin, this.cell, this.w, this.h);
+  }
+
+  /** Where the held piece would land: the hold cell under the pointer, less the grip. */
+  private heldOrigin(): Cell | null {
+    const cell = this.held && this.cellUnderPointer();
+    return cell ? { x: cell.x - this.held!.grip.x, y: cell.y - this.held!.grip.y } : null;
   }
 
   private occupancyExcludingHeld(): Uint8Array {
@@ -367,7 +385,7 @@ export class PackingOverlay {
       this.ghostEl.classList.remove('bad');
       return;
     }
-    const cell = this.cellUnderPointer();
+    const cell = this.heldOrigin();
     if (!cell) {
       this.ghostEl.classList.remove('bad');
       return;
@@ -399,7 +417,8 @@ export class PackingOverlay {
       const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
       if (!chip || this.held) return;
       this.pointer = { x: e.clientX, y: e.clientY };
-      this.held = { itemId: chip.dataset.item!, rot: 0, flipped: false };
+      const item = this.itemMap.get(chip.dataset.item!)!;
+      this.held = { itemId: item.id, rot: 0, flipped: false, grip: gripCell(item.cells) };
       sfx.pickup();
       this.renderTray();
       this.renderGhost();
@@ -466,12 +485,13 @@ export class PackingOverlay {
     const cell = this.cellUnderPointer();
     if (!cell) return;
     if (this.held) {
-      if (this.heldValidAt(cell)) {
+      const origin = this.heldOrigin()!;
+      if (this.heldValidAt(origin)) {
         this.placed.set(this.held.itemId, {
           itemId: this.held.itemId,
           rot: this.held.rot,
           flipped: this.held.flipped,
-          origin: cell,
+          origin,
         });
         this.held = null;
         sfx.place();
@@ -483,7 +503,9 @@ export class PackingOverlay {
     if (owner) {
       const p = this.placed.get(owner)!;
       this.placed.delete(owner);
-      this.held = { itemId: owner, rot: p.rot, flipped: p.flipped };
+      // Lifted by the cell you pressed, so it does not jump in your hand.
+      const grip = { x: cell.x - p.origin.x, y: cell.y - p.origin.y };
+      this.held = { itemId: owner, rot: p.rot, flipped: p.flipped, grip };
       sfx.pickup();
       this.renderAll();
     }
@@ -496,6 +518,7 @@ export class PackingOverlay {
   private rotateHeld(): void {
     if (!this.held) return;
     this.held.rot = (((this.held.rot + 1) % 4) as Rotation);
+    this.regrip();
     sfx.rotate();
     this.renderGhost();
     this.tint();
@@ -503,9 +526,15 @@ export class PackingOverlay {
   private flipHeld(): void {
     if (!this.held) return;
     this.held.flipped = !this.held.flipped;
+    this.regrip();
     sfx.flip();
     this.renderGhost();
     this.tint();
+  }
+  /** A turned piece turns about its middle. */
+  private regrip(): void {
+    const h = this.held!;
+    h.grip = gripCell(orientedCells(this.itemMap.get(h.itemId)!.cells, h.rot, h.flipped));
   }
   private releaseHeld(): void {
     this.held = null;
