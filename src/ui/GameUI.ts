@@ -79,7 +79,7 @@ export class GameUI {
 
     const banner = document.createElement('div');
     banner.className = 'reposition-banner';
-    banner.textContent = 'Click a destination dock to send your airship · Esc to cancel';
+    banner.innerHTML = 'Pick a dock to send your airship to<span class="keys-only"> · Esc to cancel</span>';
     root.appendChild(banner);
     this.reposBanner = banner;
 

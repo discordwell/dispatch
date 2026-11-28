@@ -417,9 +417,10 @@
   }
 }
 
-/* The key legend means nothing without a keyboard and a right button. */
+/* Key legends mean nothing without a keyboard and a right button. */
 @media (pointer: coarse) {
-  .pack-hint {
+  .pack-hint,
+  .keys-only {
     display: none;
   }
 }
