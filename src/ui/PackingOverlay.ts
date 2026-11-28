@@ -7,6 +7,8 @@ import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
 
 const CELL = 40;
+// On a phone the hold stacks over the manifest and the actions; this much height is theirs.
+const STACKED_CHROME_PX = 380;
 // Pieces are colored by DESTINATION so the player can see, at a glance, which drop each goes to.
 const DEST_COLORS = ['#c79a2e', '#3a7d6e', '#a8632e', '#6f7d33', '#9a7414', '#b9813a', '#5fae9b', '#a83232'];
 
@@ -45,6 +47,7 @@ export class PackingOverlay {
   private ghostEl: HTMLElement;
   private commitBtn: HTMLButtonElement;
   private cells: HTMLElement[] = [];
+  private cell = CELL;
 
   private open_ = false;
   private dockId = '';
@@ -223,8 +226,14 @@ export class PackingOverlay {
 
   // ── setup / rendering ────────────────────────────────────────────────────────
   private buildGrid(): void {
-    this.gridEl.style.gridTemplateColumns = `repeat(${this.w}, ${CELL}px)`;
-    this.gridEl.style.gridAutoRows = `${CELL}px`;
+    const stacked = window.innerWidth <= 640;
+    const fit = Math.min(
+      Math.floor((window.innerHeight - STACKED_CHROME_PX) / this.h),
+      Math.floor((window.innerWidth - 48) / this.w),
+    );
+    this.cell = stacked ? Math.max(28, Math.min(CELL, fit)) : CELL;
+    this.gridEl.style.gridTemplateColumns = `repeat(${this.w}, ${this.cell}px)`;
+    this.gridEl.style.gridAutoRows = `${this.cell}px`;
     this.cells.forEach((c) => c.remove());
     this.cells = [];
     for (let i = 0; i < this.w * this.h; i++) {
@@ -248,9 +257,9 @@ export class PackingOverlay {
     for (const [itemId, p] of this.placed) {
       const item = this.itemMap.get(itemId);
       if (!item) continue;
-      const el = pieceEl(item, p.rot, p.flipped, CELL, this.colorOf(itemId));
-      el.style.left = `${p.origin.x * CELL}px`;
-      el.style.top = `${p.origin.y * CELL}px`;
+      const el = pieceEl(item, p.rot, p.flipped, this.cell, this.colorOf(itemId));
+      el.style.left = `${p.origin.x * this.cell}px`;
+      el.style.top = `${p.origin.y * this.cell}px`;
       const remove = document.createElement('button');
       remove.className = 'piece-remove';
       remove.dataset.remove = itemId;
@@ -319,7 +328,7 @@ export class PackingOverlay {
     }
     const item = this.itemMap.get(this.held.itemId)!;
     this.ghostEl.innerHTML = '';
-    const el = pieceEl(item, this.held.rot, this.held.flipped, CELL, this.colorOf(this.held.itemId));
+    const el = pieceEl(item, this.held.rot, this.held.flipped, this.cell, this.colorOf(this.held.itemId));
     el.style.left = '0px';
     el.style.top = '0px';
     this.ghostEl.appendChild(el);
@@ -337,7 +346,7 @@ export class PackingOverlay {
     // (clientLeft/Top), so hand cellAtPoint the content-edge origin.
     const r = this.gridEl.getBoundingClientRect();
     const origin = { x: r.left + this.gridEl.clientLeft, y: r.top + this.gridEl.clientTop };
-    return cellAtPoint(this.pointer, origin, CELL, this.w, this.h);
+    return cellAtPoint(this.pointer, origin, this.cell, this.w, this.h);
   }
 
   private occupancyExcludingHeld(): Uint8Array {
