@@ -336,6 +336,15 @@
   .pack-head {
     padding: 8px 12px;
   }
+  .pack-head .hold,
+  .pack-expiring,
+  .pack-tray h3,
+  .ship-chip {
+    font-size: 0.75rem;
+  }
+  .ship-chip {
+    min-height: 36px;
+  }
   .pack-main {
     flex-direction: column;
     align-items: stretch;

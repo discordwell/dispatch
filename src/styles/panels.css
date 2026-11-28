@@ -403,6 +403,12 @@
   .inspect-actions .btn {
     min-height: 40px;
   }
+  .section-label,
+  .panel-sub,
+  .kv .k,
+  .reposition-banner {
+    font-size: 0.75rem;
+  }
   .reposition-banner {
     top: 72px;
     width: max-content;
