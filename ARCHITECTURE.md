@@ -45,8 +45,8 @@ parameterized by `LevelConfig`, so "5 levels" is genuinely just data.
 | `src/engine/loop.ts` | rAF driver + pure `planTicks` fixed-timestep accumulator | ◐ |
 | `src/render/MapRenderer.ts` | Canvas: city-map raster (+white knockout), multi-stop routes, docks, airships | – |
 | `src/render/paint.ts` | procedural brass/parchment/glow draw helpers | – |
-| `src/render/viewport.ts` | world↔screen transform; where a ship is drawn (fan-out at docks) | – |
-| `src/render/hitTest.ts` | which city/ship is under a world-space point (topmost ship wins) | – |
+| `src/render/viewport.ts` | world↔screen transform; `mapFrame` (an upright phone's map spans the width under the HUD); where a ship is drawn (fan-out at docks) | – |
+| `src/render/hitTest.ts` | what a press on the map means: a drawn ship (topmost wins), then a dock's nameplate, then the nearest within a finger's reach | – |
 | `src/render/effects.ts` | transient feedback: payout float-ups, delivery rings, fee floats | – |
 | `src/ui/GameUI.ts` | top-level controller: selection, campaign flow, canvas clicks, per-frame sync | – |
 | `src/ui/Hud.ts` | money, shift clock, threshold progress | – |
@@ -103,9 +103,10 @@ re-normalize (translate to origin + sort) so equality/dedup is well-defined. Hol
 `Uint8Array(w*h)` **derived on demand** from `placements` (never stored stale). `canPlace` checks
 bounds + overlap. Payout = loaded value + `BONUS_MAX·smoothstep(fill, FILL_FLOOR, 1)`, then the NPC
 fee for booked ships. Partial loads are allowed; choosing the best-value subset is the puzzle.
-In the overlay a piece can be **placed**, **lifted** (click a placed piece to pick it up and
-reposition), or **removed** back to the manifest three ways — its ✕ badge, right-click, or the
-**Clear** button (empty the whole hold). Lift and remove share one pure, unit-tested hit-test,
+In the overlay a piece is taken up on press (dragged, or carried after a click or tap), held by
+its middle cell (`polyomino.gripCell`) and drawn on the cells it would fill. It can be **placed**,
+**lifted** (press a placed piece), or **removed** back to the manifest four ways — its ✕ badge,
+right-click, pressing the manifest while carrying it, or the **Clear** button (empty the whole hold). Lift and remove share one pure, unit-tested hit-test,
 `core/packing.pieceAt(placements, items, cell)`, which resolves the placed piece under a cell.
 
 ## Map & multi-load milk-run
@@ -204,6 +205,6 @@ plus the invariant that the pentomino tiers cover **all twelve free pentominoes,
 **shapes↔ships boundary** — guarding that every cargo shape fits *some* hull in at least one
 orientation (a piece no hold can fit is dead cargo: `autoPack` silently skips it and its value
 evaporates), and pinning that the 1×5 Drive Shaft is the lone piece a 4×4 Scout can't carry, so the
-"big cargo wants a big hull" wrinkle stays honest. The drag UI — pointer
-drag/rotate/flip in the packing overlay — remains verified by browser **wet testing** (per
-CLAUDE.md), not unit tests.
+"big cargo wants a big hull" wrinkle stays honest. The input itself — tap
+and drag placement, the carried piece on its landing cells, the phone layouts — is checked in a
+real browser by the scripts in `tests/browser/` (see README).
