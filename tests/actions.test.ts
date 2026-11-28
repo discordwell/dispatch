@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { beginLoad, commitLoad, bookNpc, reposition, splitNet } from '../src/state/actions';
+import { autoAssign, beginLoad, commitLoad, bookNpc, inviteDocks, reposition, splitNet } from '../src/state/actions';
+import { createGameState } from '../src/core/setup';
 import { step } from '../src/core/sim';
 import type {
   Airship,
@@ -298,5 +299,18 @@ describe('reposition', () => {
     ship.owned = true;
     ship.status = 'flying';
     expect(reposition(s, 's1', 'a')).toBe(false); // busy
+  });
+});
+
+describe('inviteDocks', () => {
+  it('marks the dock of the first order until the first load is sent, then nothing', () => {
+    const s = createGameState(1);
+    expect(inviteDocks(s).size).toBe(0); // nothing posted yet
+    while (!s.requests.some((r) => r.status === 'active')) step(s, 500);
+    const first = s.requests.find((r) => r.status === 'active')!;
+    expect([...inviteDocks(s)]).toEqual([first.originId]);
+    expect(autoAssign(s, first.id, s.ships[0]!.id)).toBe(true);
+    for (let i = 0; i < 40; i++) step(s, 500); // more orders arrive; the shift is under way
+    expect(inviteDocks(s).size).toBe(0);
   });
 });

@@ -4,6 +4,7 @@ import { COL, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreen
 import { computeTransform, mapFrame, shipAnchor, type MapFrame, type Transform } from './viewport';
 import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
+import { inviteDocks } from '../state/actions';
 import cityMapUrl from '../assets/zybourne-city.png';
 
 /**
@@ -146,6 +147,7 @@ export class MapRenderer {
       }
     }
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    const invite = inviteDocks(s);
 
     // routes (beneath nodes) — the full multi-stop milk-run polyline
     for (const ship of s.ships) {
@@ -185,6 +187,7 @@ export class MapRenderer {
         activeCount: counts.get(c.id) ?? 0,
         selected: sel?.type === 'city' && sel.id === c.id,
         urgent: urgent.has(c.id),
+        invite: invite.has(c.id),
         pulse,
       });
       this.plates.set(c.id, plate);

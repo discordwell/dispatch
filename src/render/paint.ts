@@ -113,6 +113,8 @@ export interface CityPaintOpts {
   activeCount: number;
   selected: boolean;
   urgent: boolean;
+  /** Orders wait here and nothing has been sent yet this shift: a brass ring breathes round it. */
+  invite: boolean;
   pulse: number; // 0..1, for pulsing the badge when a request is about to expire
 }
 
@@ -127,6 +129,18 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
   ctx.ellipse(c.x, c.y + R * 0.7, R * 1.25, R * 0.5, 0, 0, TAU);
   ctx.fill();
   ctx.restore();
+
+  if (o.invite && !o.selected) {
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.65 * o.pulse;
+    ctx.strokeStyle = COL.brassHi;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = COL.brassHi;
+    ctx.shadowBlur = 16;
+    disc(ctx, c.x, c.y, R + 8 + 6 * o.pulse);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (o.selected) {
     ctx.strokeStyle = COL.verd2;
