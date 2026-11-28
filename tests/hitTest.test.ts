@@ -96,3 +96,24 @@ describe('pickAt', () => {
     expect(pickAt(s, { x: 134, y: 100 })).toEqual({ type: 'city', id: 'b' }); // 34 vs 26
   });
 });
+
+describe('pickAt for a hand on the map', () => {
+  it('picks a dock when its nameplate is pressed, even far from its dot', () => {
+    const s = baseState();
+    const plates = new Map([['b', { x: 120, y: 127, w: 80, h: 19 }]]);
+    expect(pickAt(s, { x: 195, y: 140 })).toBeNull(); // 46 units from b's dot
+    expect(pickAt(s, { x: 195, y: 140 }, { plates })).toEqual({ type: 'city', id: 'b' });
+  });
+
+  it('gives a finger-sized reach on a small map', () => {
+    const s = baseState();
+    expect(pickAt(s, { x: 100, y: 140 })).toBeNull(); // 40 units below a
+    expect(pickAt(s, { x: 100, y: 140 }, { reach: 45 })).toEqual({ type: 'city', id: 'a' });
+  });
+
+  it('with that reach, pressing a dock picks the dock, not the ship hovering above it', () => {
+    const s = baseState({ ships: [idleAt('s1', 'a', 100, 100)] }); // drawn at (100, 66)
+    expect(pickAt(s, { x: 100, y: 100 }, { reach: 45 })).toEqual({ type: 'city', id: 'a' });
+    expect(pickAt(s, { x: 100, y: 68 }, { reach: 45 })).toEqual({ type: 'ship', id: 's1' });
+  });
+});

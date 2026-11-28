@@ -2,7 +2,7 @@ import { polylinePosition, routePolyline, routeProgress } from '../core/geometry
 import type { GameState, Vec2 } from '../core/types';
 import { COL, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground } from './paint';
 import { computeTransform, mapFrame, shipAnchor, type MapFrame, type Transform } from './viewport';
-import type { Pick } from './hitTest';
+import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
 import cityMapUrl from '../assets/zybourne-city.png';
 
@@ -72,6 +72,8 @@ export class MapRenderer {
   private frame: MapFrame = { margin: 46 };
   transform: Transform = { scale: 1, ox: 0, oy: 0 };
   selected: Pick | null = null;
+  /** Each dock's nameplate as last drawn (map units), for hit-testing. */
+  readonly plates = new Map<string, Rect>();
   private effects = new Effects();
   private mapImg: CanvasImageSource | null = null;
   private mapReady = false;
@@ -176,14 +178,16 @@ export class MapRenderer {
     // cities
     const hubId = s.cities[0]?.id;
     const sel = this.selected;
+    this.plates.clear();
     for (const c of s.cities) {
-      paintCity(ctx, c, {
+      const plate = paintCity(ctx, c, {
         hub: c.id === hubId,
         activeCount: counts.get(c.id) ?? 0,
         selected: sel?.type === 'city' && sel.id === c.id,
         urgent: urgent.has(c.id),
         pulse,
       });
+      this.plates.set(c.id, plate);
     }
 
     // ships (above)
