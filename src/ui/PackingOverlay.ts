@@ -389,6 +389,7 @@ export class PackingOverlay {
     this.trayEl.addEventListener('click', (e) => {
       const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
       if (!chip || this.held) return;
+      this.pointer = { x: e.clientX, y: e.clientY };
       this.held = { itemId: chip.dataset.item!, rot: 0, flipped: false };
       sfx.pickup();
       this.renderTray();
@@ -396,7 +397,11 @@ export class PackingOverlay {
       this.tint();
     });
 
-    this.gridEl.addEventListener('click', () => this.onGridClick());
+    // A tap fires no pointermove, so the click's own position is the one to trust.
+    this.gridEl.addEventListener('click', (e) => {
+      this.pointer = { x: e.clientX, y: e.clientY };
+      this.onGridClick();
+    });
     this.gridEl.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       this.pointer = { x: e.clientX, y: e.clientY };
