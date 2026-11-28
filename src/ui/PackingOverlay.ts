@@ -220,7 +220,9 @@ export class PackingOverlay {
     }
     this.shipSelectEl.innerHTML = eligible
       .map((sh) => {
-        const tag = sh.owned ? `${sh.holdW}×${sh.holdH}` : `${sh.holdW}×${sh.holdH} · §${sh.charterCost}`;
+        // Where it waits tells same-class hulls apart, and which must fly in before it loads.
+        const where = !sh.owned ? `§${sh.charterCost}` : sh.locationId === this.dockId ? 'here' : this.nameOf(sh.locationId ?? '');
+        const tag = `${sh.holdW}×${sh.holdH} · ${where}`;
         return `<button class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}">${sh.shipClass} <span>${tag}</span></button>`;
       })
       .join('');
