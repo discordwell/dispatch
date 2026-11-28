@@ -52,7 +52,7 @@ parameterized by `LevelConfig`, so "5 levels" is genuinely just data.
 | `src/ui/Hud.ts` | money, shift clock, threshold progress | – |
 | `src/ui/RequestBoard.ts` | dock board: orders here + incoming; Load Cargo + Hire-charter actions | – |
 | `src/ui/ShipInspector.ts` | ship status / multi-stop route / cargo / next-stop ETA / send-to-dock | – |
-| `src/ui/PackingOverlay.ts` | the cargo puzzle: grid, click-to-carry pieces, rotate/flip, live tray | – |
+| `src/ui/PackingOverlay.ts` | the cargo puzzle: grid, pieces dragged or click-carried (mouse or touch), held by their middle (`gripCell`), rotate/flip, live tray | – |
 | `src/ui/TitleScreen.ts` | level-select grid (locked/unlocked, best scores) | – |
 | `src/ui/ResultOverlay.ts` | win/lose (and campaign-complete) end-of-shift screen | – |
 | `src/ui/flavor.ts` | verbatim Zybourne quotes / loading lines | – |

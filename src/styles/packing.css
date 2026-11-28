@@ -120,6 +120,7 @@
 .pack-grid {
   position: relative;
   display: grid;
+  touch-action: none; /* a finger on the hold slides the carried piece, never the page */
   background: linear-gradient(180deg, #c6a064, #ab8650);
   border: 3px solid var(--brass-0);
   border-radius: 7px;
@@ -238,6 +239,7 @@
   border-radius: 9px;
   background: linear-gradient(180deg, rgba(255, 250, 232, 0.6), rgba(201, 180, 138, 0.3));
   cursor: grab;
+  touch-action: pan-y; /* a sideways drag carries the piece toward the hold */
 }
 .tray-piece:hover {
   border-color: var(--brass-1);
@@ -364,6 +366,7 @@
   }
   .tray-piece {
     flex: none;
+    touch-action: pan-x; /* the strip scrolls sideways; dragging up carries the piece */
     flex-direction: column;
     justify-content: center;
     gap: 4px;

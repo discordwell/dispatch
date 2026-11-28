@@ -7,6 +7,8 @@ import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
 
 const CELL = 40;
+// A press that travels further than this is a drag, not a click.
+const DRAG_PX = 6;
 // On a phone the hold stacks over the manifest and the actions; this much height is theirs.
 const STACKED_CHROME_PX = 380;
 // Pieces are colored by DESTINATION so the player can see, at a glance, which drop each goes to.
@@ -68,6 +70,8 @@ export class PackingOverlay {
   private placed = new Map<string, Placement>();
   private held: Held | null = null;
   private pointer = { x: 0, y: 0 };
+  /** The press in progress on the manifest or the hold; `picked` if it took the piece up. */
+  private press: { picked: boolean; x: number; y: number; moved: boolean } | null = null;
 
   constructor(parent: HTMLElement, private cb: PackingCallbacks) {
     const el = document.createElement('div');
@@ -404,32 +408,80 @@ export class PackingOverlay {
 
   // ── interaction ──────────────────────────────────────────────────────────────
   private wire(): void {
+    // A piece is taken up on press, so dragging it works as well as clicking it; a press that
+    // never moves leaves it in hand, the way a click always did.
     document.addEventListener('pointermove', (e) => {
       if (!this.open_) return;
       this.pointer = { x: e.clientX, y: e.clientY };
+      if (this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > DRAG_PX) {
+        this.press.moved = true;
+      }
       if (this.held) {
         this.positionGhost();
         this.tint();
       }
     });
 
-    this.trayEl.addEventListener('click', (e) => {
-      const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
-      if (!chip || this.held) return;
+    document.addEventListener('pointerup', (e) => {
+      const press = this.press;
+      this.press = null;
+      if (!press || !this.open_ || !this.held) return;
       this.pointer = { x: e.clientX, y: e.clientY };
+      if (press.picked && !press.moved) {
+        // No hover on a touch screen: show the piece on the hold, ready to tap or slide into place.
+        if (e.pointerType !== 'mouse' && !this.cellUnderPointer()) this.parkGhost();
+        return;
+      }
+      if (this.cellUnderPointer()) this.dropHeld();
+      else if (press.moved) this.releaseHeld();
+    });
+
+    // The manifest strip scrolled instead of dragging: put back what that press picked up.
+    document.addEventListener('pointercancel', () => {
+      if (this.press?.picked && !this.press.moved && this.held) this.releaseHeld();
+      this.press = null;
+    });
+
+    this.trayEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      this.pointer = { x: e.clientX, y: e.clientY };
+      const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
+      if (!chip || chip.dataset.item === this.held?.itemId) {
+        if (this.held) this.releaseHeld(); // pressing the manifest puts the carried piece back
+        return;
+      }
       const item = this.itemMap.get(chip.dataset.item!)!;
       this.held = { itemId: item.id, rot: 0, flipped: false, grip: gripCell(item.cells) };
+      this.press = { picked: true, x: e.clientX, y: e.clientY, moved: false };
       sfx.pickup();
       this.renderTray();
       this.renderGhost();
       this.tint();
     });
 
-    // A tap fires no pointermove, so the click's own position is the one to trust.
-    this.gridEl.addEventListener('click', (e) => {
+    this.gridEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest('[data-remove]')) return;
       this.pointer = { x: e.clientX, y: e.clientY };
-      this.onGridClick();
+      const cell = this.cellUnderPointer();
+      if (!cell) return;
+      if (this.held) {
+        this.press = { picked: false, x: e.clientX, y: e.clientY, moved: false };
+        this.positionGhost();
+        this.tint();
+        return;
+      }
+      const owner = this.ownerAt(cell);
+      if (!owner) return;
+      const p = this.placed.get(owner)!;
+      this.placed.delete(owner);
+      // Lifted by the cell you pressed, so it does not jump in your hand.
+      const grip = { x: cell.x - p.origin.x, y: cell.y - p.origin.y };
+      this.held = { itemId: owner, rot: p.rot, flipped: p.flipped, grip };
+      this.press = { picked: true, x: e.clientX, y: e.clientY, moved: false };
+      sfx.pickup();
+      this.renderAll();
     });
+
     this.gridEl.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       this.pointer = { x: e.clientX, y: e.clientY };
@@ -481,34 +533,23 @@ export class PackingOverlay {
     });
   }
 
-  private onGridClick(): void {
-    const cell = this.cellUnderPointer();
-    if (!cell) return;
-    if (this.held) {
-      const origin = this.heldOrigin()!;
-      if (this.heldValidAt(origin)) {
-        this.placed.set(this.held.itemId, {
-          itemId: this.held.itemId,
-          rot: this.held.rot,
-          flipped: this.held.flipped,
-          origin,
-        });
-        this.held = null;
-        sfx.place();
-        this.renderAll();
-      }
-      return;
-    }
-    const owner = this.ownerAt(cell);
-    if (owner) {
-      const p = this.placed.get(owner)!;
-      this.placed.delete(owner);
-      // Lifted by the cell you pressed, so it does not jump in your hand.
-      const grip = { x: cell.x - p.origin.x, y: cell.y - p.origin.y };
-      this.held = { itemId: owner, rot: p.rot, flipped: p.flipped, grip };
-      sfx.pickup();
-      this.renderAll();
-    }
+  /** Put the carried piece down where it hangs over the hold, if it fits there. */
+  private dropHeld(): void {
+    const origin = this.heldOrigin();
+    if (!this.held || !origin || !this.heldValidAt(origin)) return;
+    const { itemId, rot, flipped } = this.held;
+    this.placed.set(itemId, { itemId, rot, flipped, origin });
+    this.held = null;
+    sfx.place();
+    this.renderAll();
+  }
+
+  /** Show the carried piece over the middle of the hold. */
+  private parkGhost(): void {
+    const r = this.gridEl.getBoundingClientRect();
+    this.pointer = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    this.positionGhost();
+    this.tint();
   }
 
   private ownerAt(cell: { x: number; y: number }): string | null {
