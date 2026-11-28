@@ -132,12 +132,12 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
 
   if (o.invite && !o.selected) {
     ctx.save();
-    ctx.globalAlpha = 0.35 + 0.65 * o.pulse;
+    ctx.globalAlpha = 0.55 + 0.45 * o.pulse;
     ctx.strokeStyle = COL.brassHi;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.shadowColor = COL.brassHi;
-    ctx.shadowBlur = 16;
-    disc(ctx, c.x, c.y, R + 8 + 6 * o.pulse);
+    ctx.shadowBlur = 18;
+    disc(ctx, c.x, c.y, R + 9 + 8 * o.pulse);
     ctx.stroke();
     ctx.restore();
   }
