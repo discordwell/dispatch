@@ -122,6 +122,11 @@ export class GameUI {
     s.events.length = 0;
   }
 
+  /** Where the HUD ends on screen; the map lays itself out under it on a phone. */
+  hudBottom(): number {
+    return this.hud.el.getBoundingClientRect().bottom;
+  }
+
   /** The loop advances sim time only while a shift is in progress (not on the title screen). */
   isRunning(): boolean {
     return this.begun;

@@ -387,3 +387,25 @@
   font-family: var(--font-mono);
   font-weight: 600;
 }
+
+/* Phones: the dock board and ship card open as a sheet under the map, not over it. */
+@media (max-width: 640px) {
+  .panel {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: auto;
+    max-height: 46dvh;
+    border-radius: 10px;
+  }
+  .panel-foot .btn,
+  .inspect-actions .btn {
+    min-height: 40px;
+  }
+  .reposition-banner {
+    top: 72px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+  }
+}

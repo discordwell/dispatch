@@ -20,10 +20,12 @@ const store = new Store(createGameState(1));
 const renderer = new MapRenderer(canvas);
 const ui = new GameUI(app, canvas, store, renderer);
 
-window.addEventListener('resize', () => {
-  renderer.resize();
+const layout = (): void => {
+  renderer.resize(ui.hudBottom());
   ui.sync();
-});
+};
+layout();
+window.addEventListener('resize', layout);
 
 // Dev-only fast-forward: ?speed=8 multiplies sim time (default 1× — real play is unchanged).
 const speed = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);

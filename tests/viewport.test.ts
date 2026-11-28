@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeTransform, worldToScreen, screenToWorld, shipAnchor } from '../src/render/viewport';
+import { computeTransform, mapFrame, worldToScreen, screenToWorld, shipAnchor } from '../src/render/viewport';
 import { config } from '../src/config';
 import type { Airship, GameState, LevelConfig, Vec2 } from '../src/core/types';
 
@@ -159,5 +159,24 @@ describe('shipAnchor', () => {
   it('falls back to the raw position when the docked ship has no known city', () => {
     const s = state([ship({ status: 'idle', locationId: 'ghost', pos: { x: 11, y: 12 } })]);
     expect(shipAnchor(s, s.ships[0]!)).toEqual({ x: 11, y: 12 });
+  });
+});
+
+describe('mapFrame', () => {
+  it('lays an upright phone map across the width under the HUD, leaving the lower half free', () => {
+    const hudBottom = 62;
+    const f = mapFrame(390, 844, hudBottom);
+    const t = computeTransform(390, 844, f.margin, f.top);
+    expect(config.MAP_W * t.scale).toBeGreaterThan(370); // the old centred frame gave 298 px
+    expect(t.oy).toBeGreaterThan(hudBottom);
+    expect(t.oy + config.MAP_H * t.scale).toBeLessThan(844 / 2);
+  });
+
+  it('leaves a desk window exactly as before: centred with the desk margin', () => {
+    const f = mapFrame(1440, 900, 80);
+    expect(computeTransform(1440, 900, f.margin, f.top)).toEqual(computeTransform(1440, 900));
+    // a phone on its side is not an upright phone
+    const side = mapFrame(844, 390, 60);
+    expect(computeTransform(844, 390, side.margin, side.top)).toEqual(computeTransform(844, 390));
   });
 });

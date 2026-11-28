@@ -136,3 +136,14 @@
 .mute-btn:hover {
   filter: brightness(1.06);
 }
+
+@media (max-width: 640px) {
+  .mute-btn {
+    left: auto;
+    right: 8px;
+    bottom: auto;
+    top: 72px;
+    width: 40px;
+    height: 40px;
+  }
+}
