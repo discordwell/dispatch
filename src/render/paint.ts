@@ -118,6 +118,8 @@ export interface CityPaintOpts {
   pulse: number; // 0..1, for pulsing the badge when a request is about to expire
   /** Nameplate text size, map units (plateTextSize). */
   textPx: number;
+  /** The order badge's radius and number size, map units (badgeSize). */
+  badge: BadgeSize;
 }
 
 /** A dock's drawn radius (map units). */
@@ -138,6 +140,26 @@ export function plateTextSize(hub: boolean, mapScale: number): number {
 
 function plateFont(px: number): string {
   return `600 ${px}px Georgia, 'Times New Roman', serif`;
+}
+
+// The least screen size of the order count in a dock's badge: at desk size a phone drew it at 6 px.
+export const MIN_BADGE_TEXT_PX = 10;
+const BADGE: BadgeSize = { r: 9, text: 12 };
+
+export interface BadgeSize {
+  r: number;
+  text: number;
+}
+
+/** A dock's order badge in map units: its desk size, or larger when the map is drawn small. */
+export function badgeSize(mapScale: number): BadgeSize {
+  const k = Math.max(1, MIN_BADGE_TEXT_PX / (BADGE.text * mapScale));
+  return { r: BADGE.r * k, text: BADGE.text * k };
+}
+
+/** The centre of a dock's order badge, up and to the right of a dock of radius `r`. */
+export function badgeCentre(x: number, y: number, r: number, badgeR: number): { x: number; y: number } {
+  return { x: x + r + badgeR - 7, y: y - r - badgeR + 7 };
 }
 
 /** The size (map units) of a dock's nameplate with its text at `px`; the bezel grows with the text. */
@@ -245,20 +267,19 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
 
   // active-request badge (pulses red when a request is about to expire)
   if (o.activeCount > 0) {
-    const bx = c.x + R + 2;
-    const by = c.y - R - 2;
+    const { x: bx, y: by } = badgeCentre(c.x, c.y, R, o.badge.r);
     const urg = o.urgent ? o.pulse : 0;
     ctx.fillStyle = o.urgent ? COL.dangerHi : COL.danger;
     ctx.shadowColor = 'rgba(224,101,79,0.85)';
     ctx.shadowBlur = 8 + urg * 14;
-    disc(ctx, bx, by, 9 + urg * 2.5);
+    disc(ctx, bx, by, o.badge.r + urg * 2.5);
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = COL.brassHi;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#fff';
-    ctx.font = `700 12px ui-monospace, monospace`;
+    ctx.font = `700 ${o.badge.text}px ui-monospace, monospace`;
     ctx.fillText(String(o.activeCount), bx, by + 1);
   }
 }

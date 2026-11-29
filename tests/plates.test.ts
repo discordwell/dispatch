@@ -3,7 +3,7 @@ import { layoutPlates, type PlateRequest } from '../src/render/plates';
 import { getLevel } from '../src/data/levels';
 import { getCity } from '../src/data/cities';
 import { config } from '../src/config';
-import { MIN_PLATE_TEXT_PX, plateTextSize } from '../src/render/paint';
+import { MIN_BADGE_TEXT_PX, MIN_PLATE_TEXT_PX, badgeCentre, badgeSize, plateTextSize } from '../src/render/paint';
 import type { Rect } from '../src/render/hitTest';
 
 // Georgia semibold runs about 0.58 em a character; the bezel adds 20 units at desk size and grows with the text.
@@ -66,5 +66,27 @@ describe('dock nameplates', () => {
   it('centres a plate under its dock when nothing is in the way', () => {
     const plates = layoutPlates([{ id: 'a', x: 300, y: 300, r: 10, w: 100, h: 19 }]);
     expect(plates.get('a')).toEqual({ x: 250, y: 317, w: 100, h: 19 });
+  });
+});
+
+describe('dock order badges', () => {
+  // Regression: on an upright phone the order count was drawn at about 6 px.
+  it('draws the order count at a readable size on a phone and at desk size on a desk', () => {
+    expect(badgeSize(PHONE).text * PHONE).toBeGreaterThanOrEqual(MIN_BADGE_TEXT_PX - 1e-9);
+    expect(badgeSize(1.35)).toEqual(badgeSize(1));
+  });
+
+  it('keeps every phone plate off every larger badge', () => {
+    for (let level = 1; level <= 5; level++) {
+      const ids = getLevel(level).cityIds;
+      const br = badgeSize(PHONE).r;
+      const docks = ids.map((id, i) => ({ ...request(id, i === 0, PHONE), badge: br }));
+      const plates = layoutPlates(docks);
+      for (const d of docks) {
+        const b = badgeCentre(d.x, d.y, d.r, br);
+        const box = { x: b.x - br, y: b.y - br, w: 2 * br, h: 2 * br };
+        for (const o of docks) if (o.id !== d.id) expect(apart(plates.get(o.id)!, box), `${o.id} over ${d.id}'s badge, level ${level}`).toBe(true);
+      }
+    }
   });
 });

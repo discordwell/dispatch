@@ -1,5 +1,6 @@
 import { config } from '../config';
 import type { Rect } from './hitTest';
+import { badgeCentre } from './paint';
 
 /** A dock to label: its centre and radius (map units) and the size its nameplate needs. */
 export interface PlateRequest {
@@ -9,6 +10,8 @@ export interface PlateRequest {
   r: number;
   w: number;
   h: number;
+  /** The radius of its order badge (map units); 9 at desk size. */
+  badge?: number;
 }
 
 // The brass frame's inner edge, and the clear space kept between two plates.
@@ -30,11 +33,11 @@ function overlaps(a: Rect, b: Box): boolean {
 
 /** What a plate must not cover at another dock: its disc and the order badge up and to its right. */
 function dockBoxes(d: PlateRequest): Box[] {
-  const bx = d.x + d.r + 2;
-  const by = d.y - d.r - 2;
+  const br = d.badge ?? 9;
+  const b = badgeCentre(d.x, d.y, d.r, br);
   return [
     { x: d.x - d.r, y: d.y - d.r, w: 2 * d.r, h: 2 * d.r, gap: 2 },
-    { x: bx - 9, y: by - 9, w: 18, h: 18, gap: 0 },
+    { x: b.x - br, y: b.y - br, w: 2 * br, h: 2 * br, gap: 0 },
   ];
 }
 
