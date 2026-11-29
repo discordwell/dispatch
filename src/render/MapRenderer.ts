@@ -213,7 +213,8 @@ export class MapRenderer {
       });
     }
 
-    // transient feedback (payout float-ups, delivery rings) atop the map
-    this.effects.render(ctx, performance.now());
+    // transient feedback (payout float-ups, delivery rings) atop the map, sized in screen pixels
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.effects.render(ctx, performance.now(), t);
   }
 }
