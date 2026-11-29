@@ -12,6 +12,10 @@
 .pack-overlay.show {
   display: flex;
 }
+/* opened centred, then held by its top (PackingOverlay.anchor) */
+.pack-overlay.anchored {
+  align-items: flex-start;
+}
 
 .pack-frame {
   width: min(900px, 95vw);

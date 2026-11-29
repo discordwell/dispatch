@@ -26,10 +26,11 @@ No runtime dependencies — TypeScript + Vite + Vitest only. The UI is hand-roll
 audio is procedural WebAudio; the only binary asset is the city-map raster.
 
 Browser checks: `tests/browser/*.mjs` play the running game in Chrome with a mouse or a finger
-(tap and drag packing, the phone layouts, no dock hidden under the HUD or an open board). Each
-exports `default async ({ page, url })` and throws when the game misbehaves; run them with a
-Playwright runner that hands over a page, with touch emulation for a phone, upright (390x844) and
-on its side (844x390, 667x375).
+(tap and drag packing, a hold that stays put while packed, the phone layouts, no dock hidden under
+the HUD or an open board). Each exports `default async ({ page, url })` and throws when the game
+misbehaves; run them with a Playwright runner that hands over a page, with touch emulation for a
+phone, upright (390x844) and on its side (844x390, 667x375), and in narrow windows (1024x768,
+620x560) and on a tablet held upright (768x1024).
 
 Dev conveniences (see `src/main.ts`): `?speed=N` fast-forwards simulation time, and the
 `window.__dispatch` handle (`.tick(ms)`, `.store`) drives the sim from the console even in a

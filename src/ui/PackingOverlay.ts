@@ -149,6 +149,7 @@ export class PackingOverlay {
     this.renderAll();
     this.open_ = true;
     this.el.classList.add('show');
+    this.anchor();
   }
 
   close(): void {
@@ -156,6 +157,17 @@ export class PackingOverlay {
     this.held = null;
     this.el.classList.remove('show');
     this.ghostEl.classList.remove('show');
+  }
+
+  /** Keeps the frame's top where centring put it, so a readout or manifest changing height never moves the hold. */
+  private anchor(): void {
+    this.el.classList.remove('anchored');
+    this.frame.style.marginTop = '';
+    this.frame.style.maxHeight = '';
+    const top = this.frame.getBoundingClientRect().top;
+    this.el.classList.add('anchored');
+    this.frame.style.marginTop = `${top}px`;
+    this.frame.style.maxHeight = `${window.innerHeight - top - 6}px`;
   }
 
   /** Derive the tray from every active order at the dock, colored by destination. */
@@ -513,6 +525,9 @@ export class PackingOverlay {
       else if (act === 'commit') this.commit();
     });
 
+    window.addEventListener('resize', () => {
+      if (this.open_) this.anchor();
+    });
     document.addEventListener('keydown', (e) => {
       if (!this.open_) return;
       const k = e.key.toLowerCase();
