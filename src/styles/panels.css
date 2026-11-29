@@ -480,11 +480,12 @@
   .reposition-banner {
     font-size: 0.75rem;
   }
+  /* centred in the strip between the mute button (10 + 40 px) and the column */
   .reposition-banner {
     top: auto;
     bottom: 10px;
-    left: calc((100vw - var(--side-w)) / 2);
+    left: calc((100vw - var(--side-w) + 50px) / 2);
     width: max-content;
-    max-width: calc(100vw - var(--side-w) - 80px);
+    max-width: calc(100vw - var(--side-w) - 62px);
   }
 }
