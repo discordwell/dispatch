@@ -1,12 +1,16 @@
-import { boundingBox, orientedCells } from '../core/polyomino';
+import { boundingBox, gripCell, orientedCells } from '../core/polyomino';
 import { buildOccupancy, canPlace, cellAtPoint, fillRatio, idx, pieceAt } from '../core/packing';
 import { computePayout, loadedValue } from '../core/payout';
 import { activeRequestsAt } from '../state/actions';
-import type { GameState, Placement, PolyominoItem, Rotation } from '../core/types';
+import type { Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
 import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
 
 const CELL = 40;
+// A press that travels further than this is a drag, not a click.
+const DRAG_PX = 6;
+// On a phone the hold stacks over the manifest and the actions; this much height is theirs.
+const STACKED_CHROME_PX = 380;
 // Pieces are colored by DESTINATION so the player can see, at a glance, which drop each goes to.
 const DEST_COLORS = ['#c79a2e', '#3a7d6e', '#a8632e', '#6f7d33', '#9a7414', '#b9813a', '#5fae9b', '#a83232'];
 
@@ -14,6 +18,8 @@ interface Held {
   itemId: string;
   rot: Rotation;
   flipped: boolean;
+  /** The piece's own cell under the pointer (oriented frame). */
+  grip: Cell;
 }
 
 export interface PackingCallbacks {
@@ -25,9 +31,9 @@ export interface PackingCallbacks {
 /**
  * The cargo puzzle, now dock-scoped: the tray holds the items of EVERY active order at the
  * dock, grouped and colored by destination. Pack any subset across orders into one hold;
- * the ship then milk-runs to each destination, auto-unloading as it goes. Click a manifest
- * piece to pick it up; move over the hold; R/F rotate/flip; click to place; click a placed
- * piece to lift it. The sim keeps running underneath — the live clock makes dawdling cost you.
+ * the ship then milk-runs to each destination, auto-unloading as it goes. Drag a manifest
+ * piece onto the hold, or click/tap it and then a cell; R/F or the buttons rotate/flip; press a
+ * placed piece to lift it. The sim keeps running underneath — the live clock makes dawdling cost you.
  */
 export class PackingOverlay {
   readonly el: HTMLElement;
@@ -45,6 +51,7 @@ export class PackingOverlay {
   private ghostEl: HTMLElement;
   private commitBtn: HTMLButtonElement;
   private cells: HTMLElement[] = [];
+  private cell = CELL;
 
   private open_ = false;
   private dockId = '';
@@ -63,6 +70,8 @@ export class PackingOverlay {
   private placed = new Map<string, Placement>();
   private held: Held | null = null;
   private pointer = { x: 0, y: 0 };
+  /** The press in progress on the manifest or the hold; `picked` if it took the piece up. */
+  private press: { picked: boolean; x: number; y: number; moved: boolean } | null = null;
 
   constructor(parent: HTMLElement, private cb: PackingCallbacks) {
     const el = document.createElement('div');
@@ -211,7 +220,9 @@ export class PackingOverlay {
     }
     this.shipSelectEl.innerHTML = eligible
       .map((sh) => {
-        const tag = sh.owned ? `${sh.holdW}×${sh.holdH}` : `${sh.holdW}×${sh.holdH} · §${sh.charterCost}`;
+        // Where it waits tells same-class hulls apart, and which must fly in before it loads.
+        const where = !sh.owned ? `§${sh.charterCost}` : sh.locationId === this.dockId ? 'here' : this.nameOf(sh.locationId ?? '');
+        const tag = `${sh.holdW}×${sh.holdH} · ${where}`;
         return `<button class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}">${sh.shipClass} <span>${tag}</span></button>`;
       })
       .join('');
@@ -223,8 +234,14 @@ export class PackingOverlay {
 
   // ── setup / rendering ────────────────────────────────────────────────────────
   private buildGrid(): void {
-    this.gridEl.style.gridTemplateColumns = `repeat(${this.w}, ${CELL}px)`;
-    this.gridEl.style.gridAutoRows = `${CELL}px`;
+    const stacked = window.innerWidth <= 640;
+    const fit = Math.min(
+      Math.floor((window.innerHeight - STACKED_CHROME_PX) / this.h),
+      Math.floor((window.innerWidth - 48) / this.w),
+    );
+    this.cell = stacked ? Math.max(28, Math.min(CELL, fit)) : CELL;
+    this.gridEl.style.gridTemplateColumns = `repeat(${this.w}, ${this.cell}px)`;
+    this.gridEl.style.gridAutoRows = `${this.cell}px`;
     this.cells.forEach((c) => c.remove());
     this.cells = [];
     for (let i = 0; i < this.w * this.h; i++) {
@@ -248,9 +265,9 @@ export class PackingOverlay {
     for (const [itemId, p] of this.placed) {
       const item = this.itemMap.get(itemId);
       if (!item) continue;
-      const el = pieceEl(item, p.rot, p.flipped, CELL, this.colorOf(itemId));
-      el.style.left = `${p.origin.x * CELL}px`;
-      el.style.top = `${p.origin.y * CELL}px`;
+      const el = pieceEl(item, p.rot, p.flipped, this.cell, this.colorOf(itemId));
+      el.style.left = `${p.origin.x * this.cell}px`;
+      el.style.top = `${p.origin.y * this.cell}px`;
       const remove = document.createElement('button');
       remove.className = 'piece-remove';
       remove.dataset.remove = itemId;
@@ -319,7 +336,7 @@ export class PackingOverlay {
     }
     const item = this.itemMap.get(this.held.itemId)!;
     this.ghostEl.innerHTML = '';
-    const el = pieceEl(item, this.held.rot, this.held.flipped, CELL, this.colorOf(this.held.itemId));
+    const el = pieceEl(item, this.held.rot, this.held.flipped, this.cell, this.colorOf(this.held.itemId));
     el.style.left = '0px';
     el.style.top = '0px';
     this.ghostEl.appendChild(el);
@@ -327,8 +344,18 @@ export class PackingOverlay {
     this.positionGhost();
   }
 
+  /** Over the hold the ghost sits on the cells it would fill; elsewhere it hangs from its grip. */
   private positionGhost(): void {
-    this.ghostEl.style.transform = `translate(${this.pointer.x}px, ${this.pointer.y}px)`;
+    if (!this.held) return;
+    const origin = this.heldOrigin();
+    let x = this.pointer.x - (this.held.grip.x + 0.5) * this.cell;
+    let y = this.pointer.y - (this.held.grip.y + 0.5) * this.cell;
+    if (origin) {
+      const r = this.gridEl.getBoundingClientRect();
+      x = r.left + this.gridEl.clientLeft + origin.x * this.cell;
+      y = r.top + this.gridEl.clientTop + origin.y * this.cell;
+    }
+    this.ghostEl.style.transform = `translate(${x}px, ${y}px)`;
   }
 
   // ── geometry helpers ─────────────────────────────────────────────────────────
@@ -337,7 +364,13 @@ export class PackingOverlay {
     // (clientLeft/Top), so hand cellAtPoint the content-edge origin.
     const r = this.gridEl.getBoundingClientRect();
     const origin = { x: r.left + this.gridEl.clientLeft, y: r.top + this.gridEl.clientTop };
-    return cellAtPoint(this.pointer, origin, CELL, this.w, this.h);
+    return cellAtPoint(this.pointer, origin, this.cell, this.w, this.h);
+  }
+
+  /** Where the held piece would land: the hold cell under the pointer, less the grip. */
+  private heldOrigin(): Cell | null {
+    const cell = this.held && this.cellUnderPointer();
+    return cell ? { x: cell.x - this.held!.grip.x, y: cell.y - this.held!.grip.y } : null;
   }
 
   private occupancyExcludingHeld(): Uint8Array {
@@ -358,7 +391,7 @@ export class PackingOverlay {
       this.ghostEl.classList.remove('bad');
       return;
     }
-    const cell = this.cellUnderPointer();
+    const cell = this.heldOrigin();
     if (!cell) {
       this.ghostEl.classList.remove('bad');
       return;
@@ -377,26 +410,80 @@ export class PackingOverlay {
 
   // ── interaction ──────────────────────────────────────────────────────────────
   private wire(): void {
+    // A piece is taken up on press, so dragging it works as well as clicking it; a press that
+    // never moves leaves it in hand, the way a click always did.
     document.addEventListener('pointermove', (e) => {
       if (!this.open_) return;
       this.pointer = { x: e.clientX, y: e.clientY };
+      if (this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > DRAG_PX) {
+        this.press.moved = true;
+      }
       if (this.held) {
         this.positionGhost();
         this.tint();
       }
     });
 
-    this.trayEl.addEventListener('click', (e) => {
+    document.addEventListener('pointerup', (e) => {
+      const press = this.press;
+      this.press = null;
+      if (!press || !this.open_ || !this.held) return;
+      this.pointer = { x: e.clientX, y: e.clientY };
+      if (press.picked && !press.moved) {
+        // No hover on a touch screen: show the piece on the hold, ready to tap or slide into place.
+        if (e.pointerType !== 'mouse' && !this.cellUnderPointer()) this.parkGhost();
+        return;
+      }
+      if (this.cellUnderPointer()) this.dropHeld();
+      else if (press.moved) this.releaseHeld();
+    });
+
+    // The manifest strip scrolled instead of dragging: put back what that press picked up.
+    document.addEventListener('pointercancel', () => {
+      if (this.press?.picked && !this.press.moved && this.held) this.releaseHeld();
+      this.press = null;
+    });
+
+    this.trayEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      this.pointer = { x: e.clientX, y: e.clientY };
       const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
-      if (!chip || this.held) return;
-      this.held = { itemId: chip.dataset.item!, rot: 0, flipped: false };
+      if (!chip || chip.dataset.item === this.held?.itemId) {
+        if (this.held) this.releaseHeld(); // pressing the manifest puts the carried piece back
+        return;
+      }
+      const item = this.itemMap.get(chip.dataset.item!)!;
+      this.held = { itemId: item.id, rot: 0, flipped: false, grip: gripCell(item.cells) };
+      this.press = { picked: true, x: e.clientX, y: e.clientY, moved: false };
       sfx.pickup();
       this.renderTray();
       this.renderGhost();
       this.tint();
     });
 
-    this.gridEl.addEventListener('click', () => this.onGridClick());
+    this.gridEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest('[data-remove]')) return;
+      this.pointer = { x: e.clientX, y: e.clientY };
+      const cell = this.cellUnderPointer();
+      if (!cell) return;
+      if (this.held) {
+        this.press = { picked: false, x: e.clientX, y: e.clientY, moved: false };
+        this.positionGhost();
+        this.tint();
+        return;
+      }
+      const owner = this.ownerAt(cell);
+      if (!owner) return;
+      const p = this.placed.get(owner)!;
+      this.placed.delete(owner);
+      // Lifted by the cell you pressed, so it does not jump in your hand.
+      const grip = { x: cell.x - p.origin.x, y: cell.y - p.origin.y };
+      this.held = { itemId: owner, rot: p.rot, flipped: p.flipped, grip };
+      this.press = { picked: true, x: e.clientX, y: e.clientY, moved: false };
+      sfx.pickup();
+      this.renderAll();
+    });
+
     this.gridEl.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       this.pointer = { x: e.clientX, y: e.clientY };
@@ -448,31 +535,23 @@ export class PackingOverlay {
     });
   }
 
-  private onGridClick(): void {
-    const cell = this.cellUnderPointer();
-    if (!cell) return;
-    if (this.held) {
-      if (this.heldValidAt(cell)) {
-        this.placed.set(this.held.itemId, {
-          itemId: this.held.itemId,
-          rot: this.held.rot,
-          flipped: this.held.flipped,
-          origin: cell,
-        });
-        this.held = null;
-        sfx.place();
-        this.renderAll();
-      }
-      return;
-    }
-    const owner = this.ownerAt(cell);
-    if (owner) {
-      const p = this.placed.get(owner)!;
-      this.placed.delete(owner);
-      this.held = { itemId: owner, rot: p.rot, flipped: p.flipped };
-      sfx.pickup();
-      this.renderAll();
-    }
+  /** Put the carried piece down where it hangs over the hold, if it fits there. */
+  private dropHeld(): void {
+    const origin = this.heldOrigin();
+    if (!this.held || !origin || !this.heldValidAt(origin)) return;
+    const { itemId, rot, flipped } = this.held;
+    this.placed.set(itemId, { itemId, rot, flipped, origin });
+    this.held = null;
+    sfx.place();
+    this.renderAll();
+  }
+
+  /** Show the carried piece over the middle of the hold. */
+  private parkGhost(): void {
+    const r = this.gridEl.getBoundingClientRect();
+    this.pointer = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    this.positionGhost();
+    this.tint();
   }
 
   private ownerAt(cell: { x: number; y: number }): string | null {
@@ -482,6 +561,7 @@ export class PackingOverlay {
   private rotateHeld(): void {
     if (!this.held) return;
     this.held.rot = (((this.held.rot + 1) % 4) as Rotation);
+    this.regrip();
     sfx.rotate();
     this.renderGhost();
     this.tint();
@@ -489,9 +569,15 @@ export class PackingOverlay {
   private flipHeld(): void {
     if (!this.held) return;
     this.held.flipped = !this.held.flipped;
+    this.regrip();
     sfx.flip();
     this.renderGhost();
     this.tint();
+  }
+  /** A turned piece turns about its middle. */
+  private regrip(): void {
+    const h = this.held!;
+    h.grip = gripCell(orientedCells(this.itemMap.get(h.itemId)!.cells, h.rot, h.flipped));
   }
   private releaseHeld(): void {
     this.held = null;
@@ -529,7 +615,14 @@ function pieceEl(item: PolyominoItem, rot: Rotation, flipped: boolean, cellPx: n
   el.className = 'ppiece';
   el.style.width = `${w * cellPx}px`;
   el.style.height = `${h * cellPx}px`;
+  // Edges shared with the piece's own cells get no border or rounding, so each crate reads as
+  // one block and two crates of the same colour still show a seam between them.
+  const has = new Set(cells.map((c) => `${c.x},${c.y}`));
   for (const c of cells) {
+    const up = has.has(`${c.x},${c.y - 1}`);
+    const right = has.has(`${c.x + 1},${c.y}`);
+    const down = has.has(`${c.x},${c.y + 1}`);
+    const left = has.has(`${c.x - 1},${c.y}`);
     const cell = document.createElement('div');
     cell.className = 'piece-cell';
     cell.style.left = `${c.x * cellPx}px`;
@@ -537,6 +630,13 @@ function pieceEl(item: PolyominoItem, rot: Rotation, flipped: boolean, cellPx: n
     cell.style.width = `${cellPx}px`;
     cell.style.height = `${cellPx}px`;
     cell.style.background = color;
+    if (up) cell.style.borderTopWidth = '0';
+    if (right) cell.style.borderRightWidth = '0';
+    if (down) cell.style.borderBottomWidth = '0';
+    if (left) cell.style.borderLeftWidth = '0';
+    const r = (a: boolean, b: boolean): string => (a || b ? '0' : '5px');
+    cell.style.borderRadius = `${r(up, left)} ${r(up, right)} ${r(down, right)} ${r(down, left)}`;
+    if (up) cell.style.boxShadow = 'none';
     el.appendChild(cell);
   }
   return el;

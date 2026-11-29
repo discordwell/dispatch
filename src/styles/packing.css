@@ -116,10 +116,14 @@
   flex-direction: column;
   gap: 12px;
   align-items: center;
+  /* a fixed column, so a wider readout never slides the hold sideways under the pointer */
+  flex: none;
+  width: 300px;
 }
 .pack-grid {
   position: relative;
   display: grid;
+  touch-action: none; /* a finger on the hold slides the carried piece, never the page */
   background: linear-gradient(180deg, #c6a064, #ab8650);
   border: 3px solid var(--brass-0);
   border-radius: 7px;
@@ -203,7 +207,9 @@
   font-family: var(--font-mono);
   font-size: 0.82rem;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
 }
 .pack-readout b {
   color: var(--brass-0);
@@ -238,6 +244,7 @@
   border-radius: 9px;
   background: linear-gradient(180deg, rgba(255, 250, 232, 0.6), rgba(201, 180, 138, 0.3));
   cursor: grab;
+  touch-action: pan-y; /* a sideways drag carries the piece toward the hold */
 }
 .tray-piece:hover {
   border-color: var(--brass-1);
@@ -322,4 +329,110 @@
   color: var(--parch-ink-soft);
   border-color: rgba(40, 26, 16, 0.4);
   box-shadow: 0 2px 0 rgba(40, 26, 16, 0.3);
+}
+
+/* Phones: the hold above a sideways manifest strip, the actions in a grid under them. */
+@media (max-width: 640px) {
+  .pack-frame {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px);
+    border-radius: 10px;
+  }
+  .pack-head {
+    padding: 8px 12px;
+  }
+  .pack-head .hold,
+  .pack-expiring,
+  .pack-tray h3,
+  .ship-chip {
+    font-size: 0.75rem;
+  }
+  .ship-chip {
+    flex: none;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+  /* one sideways row of ships, however many, so the hold stays on screen */
+  .pack-head-left {
+    flex: 1;
+    min-width: 0;
+  }
+  .ship-select {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .pack-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .pack-grid-wrap {
+    width: auto;
+  }
+  .pack-readout {
+    gap: 4px 12px;
+    font-size: 0.78rem;
+  }
+  .pack-tray {
+    min-width: 0;
+    max-width: none;
+  }
+  .tray-list {
+    flex-direction: row;
+    align-items: stretch;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: none;
+    padding: 0 0 4px;
+  }
+  .tray-dest {
+    flex: none;
+    max-width: 76px;
+    margin: 0;
+    font-size: 0.75rem;
+  }
+  .tray-piece {
+    flex: none;
+    touch-action: pan-x; /* the strip scrolls sideways; dragging up carries the piece */
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-width: 56px;
+    padding: 6px 8px;
+  }
+  .tray-piece .t-label {
+    display: none;
+  }
+  .tray-piece .t-val {
+    margin-left: 0;
+    font-size: 0.8rem;
+  }
+  .pack-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 12px 10px;
+  }
+  .pack-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .pack-actions .btn {
+    min-height: 40px;
+    padding: 6px 4px;
+  }
+  .pack-actions [data-act='commit'] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Key legends mean nothing without a keyboard and a right button. */
+@media (pointer: coarse) {
+  .pack-hint,
+  .keys-only {
+    display: none;
+  }
 }

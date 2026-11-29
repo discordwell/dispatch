@@ -46,6 +46,11 @@ export function idleShips(s: GameState): Airship[] {
 export function npcOffersAt(s: GameState, cityId: string): NpcOffer[] {
   return s.npcOffers.filter((o) => o.nearCityId === cityId);
 }
+/** Docks to draw the eye to: those with orders waiting, until the shift's first load is sent. */
+export function inviteDocks(s: GameState): Set<string> {
+  if (s.requests.some((r) => r.status === 'assigned' || r.status === 'delivered')) return new Set();
+  return new Set(activeRequests(s).map((r) => r.originId));
+}
 
 // ── intents ─────────────────────────────────────────────────────────────────
 /**

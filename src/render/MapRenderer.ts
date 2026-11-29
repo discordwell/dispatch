@@ -1,9 +1,10 @@
 import { polylinePosition, routePolyline, routeProgress } from '../core/geometry';
 import type { GameState, Vec2 } from '../core/types';
 import { COL, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground } from './paint';
-import { computeTransform, shipAnchor, type Transform } from './viewport';
-import type { Pick } from './hitTest';
+import { computeTransform, mapFrame, shipAnchor, type MapFrame, type Transform } from './viewport';
+import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
+import { inviteDocks } from '../state/actions';
 import cityMapUrl from '../assets/zybourne-city.png';
 
 /**
@@ -69,11 +70,15 @@ export class MapRenderer {
   private dpr = 1;
   private cssW = 0;
   private cssH = 0;
+  private frame: MapFrame = { margin: 46 };
   transform: Transform = { scale: 1, ox: 0, oy: 0 };
   selected: Pick | null = null;
+  /** Each dock's nameplate as last drawn (map units), for hit-testing. */
+  readonly plates = new Map<string, Rect>();
   private effects = new Effects();
   private mapImg: CanvasImageSource | null = null;
   private mapReady = false;
+  private still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -90,13 +95,15 @@ export class MapRenderer {
     img.src = cityMapUrl;
   }
 
-  resize(): void {
+  /** Re-measure the canvas; `hudBottom` is where the HUD ends, which an upright phone's map sits under. */
+  resize(hudBottom = 0): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = this.canvas.clientWidth || window.innerWidth;
     const cssH = this.canvas.clientHeight || window.innerHeight;
     this.dpr = dpr;
     this.cssW = cssW;
     this.cssH = cssH;
+    this.frame = mapFrame(cssW, cssH, hudBottom);
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
   }
@@ -124,7 +131,7 @@ export class MapRenderer {
     paintScreenBackground(ctx, cssW, cssH);
 
     // world-space content (device = dpr · (world · scale + offset))
-    const t = computeTransform(cssW, cssH);
+    const t = computeTransform(cssW, cssH, this.frame.margin, this.frame.top);
     this.transform = t;
     ctx.setTransform(dpr * t.scale, 0, 0, dpr * t.scale, dpr * t.ox, dpr * t.oy);
     ctx.lineCap = 'round';
@@ -140,7 +147,8 @@ export class MapRenderer {
         if (r.expiresAtMs - s.clockMs < 15_000) urgent.add(r.originId);
       }
     }
-    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    const pulse = this.still.matches ? 1 : 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    const invite = inviteDocks(s);
 
     // routes (beneath nodes) — the full multi-stop milk-run polyline
     for (const ship of s.ships) {
@@ -173,14 +181,17 @@ export class MapRenderer {
     // cities
     const hubId = s.cities[0]?.id;
     const sel = this.selected;
+    this.plates.clear();
     for (const c of s.cities) {
-      paintCity(ctx, c, {
+      const plate = paintCity(ctx, c, {
         hub: c.id === hubId,
         activeCount: counts.get(c.id) ?? 0,
         selected: sel?.type === 'city' && sel.id === c.id,
         urgent: urgent.has(c.id),
+        invite: invite.has(c.id),
         pulse,
       });
+      this.plates.set(c.id, plate);
     }
 
     // ships (above)

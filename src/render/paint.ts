@@ -1,5 +1,6 @@
 import { config } from '../config';
 import type { Vec2 } from '../core/types';
+import type { Rect } from './hitTest';
 
 /** Palette (mirrors styles/tokens.css). Canvas wants literals. */
 export const COL = {
@@ -112,10 +113,13 @@ export interface CityPaintOpts {
   activeCount: number;
   selected: boolean;
   urgent: boolean;
+  /** Orders wait here and nothing has been sent yet this shift: a brass ring breathes round it. */
+  invite: boolean;
   pulse: number; // 0..1, for pulsing the badge when a request is about to expire
 }
 
-export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: number; y: number }, o: CityPaintOpts): void {
+/** Paints a dock and returns its nameplate's rectangle (map units), which also takes presses. */
+export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: number; y: number }, o: CityPaintOpts): Rect {
   const R = o.hub ? 15 : 10;
 
   // ground shadow
@@ -125,6 +129,18 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
   ctx.ellipse(c.x, c.y + R * 0.7, R * 1.25, R * 0.5, 0, 0, TAU);
   ctx.fill();
   ctx.restore();
+
+  if (o.invite && !o.selected) {
+    ctx.save();
+    ctx.globalAlpha = 0.55 + 0.45 * o.pulse;
+    ctx.strokeStyle = COL.brassHi;
+    ctx.lineWidth = 4;
+    ctx.shadowColor = COL.brassHi;
+    ctx.shadowBlur = 18;
+    disc(ctx, c.x, c.y, R + 9 + 8 * o.pulse);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (o.selected) {
     ctx.strokeStyle = COL.verd2;
@@ -219,6 +235,7 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
     ctx.font = `700 12px ui-monospace, monospace`;
     ctx.fillText(String(o.activeCount), bx, by + 1);
   }
+  return { x: plX, y: plY, w: plW, h: plH };
 }
 
 export function paintRoutePath(

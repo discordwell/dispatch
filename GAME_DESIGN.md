@@ -6,7 +6,7 @@
 **Status:** Live — full 5-level campaign on the **Zybourne City map** (dispatch between **docks**),
 with the **multi-load milk-run** (one hold carries several orders; auto-unload at each destination),
 multi-ship, NPC charters, audio/juice. Remaining work is playtest balance (§9).
-**Last updated:** 2026-06-18
+**Last updated:** 2026-11-28
 
 ---
 
@@ -162,7 +162,6 @@ Direction to be confirmed in planning (§9), but the leading concept:
 ## 8. Out of Scope (for now)
 
 - Multiplayer, accounts, persistent profiles.
-- Mobile/touch optimization (desktop-first).
 - Audio/music (nice-to-have, later).
 - Server-side leaderboards (possible later add).
 

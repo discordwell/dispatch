@@ -60,3 +60,22 @@ export function cellsKey(cells: readonly Cell[]): string {
     .map((c) => `${c.x},${c.y}`)
     .join(';');
 }
+
+/**
+ * The cell a hand holds a piece by: of the piece's own cells, the one nearest the middle of its
+ * bounding box (ties to the first in canonical order). Never an empty corner of the box.
+ */
+export function gripCell(cells: readonly Cell[]): Cell {
+  const n = normalize(cells);
+  const { w, h } = boundingBox(n);
+  let best = n[0]!;
+  let bestD = Infinity;
+  for (const c of n) {
+    const d = (c.x + 0.5 - w / 2) ** 2 + (c.y + 0.5 - h / 2) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+}

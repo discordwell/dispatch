@@ -15,6 +15,8 @@ import { ResultOverlay } from './ResultOverlay';
 import { TitleScreen } from './TitleScreen';
 
 const MAX_LEVEL = 5;
+// Half of a finger-sized (44 px) target: the least on-screen pick radius on a small map.
+const REACH_PX = 22;
 
 /**
  * Top-level UI controller. Owns selection + the campaign flow (title → shift → result),
@@ -77,7 +79,7 @@ export class GameUI {
 
     const banner = document.createElement('div');
     banner.className = 'reposition-banner';
-    banner.textContent = 'Click a destination dock to send your airship · Esc to cancel';
+    banner.innerHTML = 'Pick a dock to send your airship to<span class="keys-only"> · Esc to cancel</span>';
     root.appendChild(banner);
     this.reposBanner = banner;
 
@@ -89,6 +91,9 @@ export class GameUI {
     });
 
     canvas.addEventListener('click', (e) => this.onCanvasClick(e));
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse') canvas.style.cursor = this.pickFor(e) ? 'pointer' : '';
+    });
     this.showTitle();
   }
 
@@ -122,6 +127,11 @@ export class GameUI {
     s.events.length = 0;
   }
 
+  /** Where the HUD ends on screen; the map lays itself out under it on a phone. */
+  hudBottom(): number {
+    return this.hud.el.getBoundingClientRect().bottom;
+  }
+
   /** The loop advances sim time only while a shift is in progress (not on the title screen). */
   isRunning(): boolean {
     return this.begun;
@@ -153,11 +163,18 @@ export class GameUI {
     this.sync();
   }
 
+  /** The dock or ship a press on the map means, or null when the map is not taking presses. */
+  private pickFor(e: MouseEvent): Pick | null {
+    if (!this.begun || this.overlay.isOpen() || this.store.getState().outcome !== 'playing') return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const t = this.renderer.transform;
+    const world = screenToWorld({ x: e.clientX - rect.left, y: e.clientY - rect.top }, t);
+    return pickAt(this.store.getState(), world, { reach: REACH_PX / t.scale, plates: this.renderer.plates });
+  }
+
   private onCanvasClick(e: MouseEvent): void {
     if (!this.begun || this.overlay.isOpen() || this.store.getState().outcome !== 'playing') return;
-    const rect = this.canvas.getBoundingClientRect();
-    const world = screenToWorld({ x: e.clientX - rect.left, y: e.clientY - rect.top }, this.renderer.transform);
-    const pick = pickAt(this.store.getState(), world);
+    const pick = this.pickFor(e);
 
     if (this.reposExpecting) {
       const shipId = this.reposExpecting;
