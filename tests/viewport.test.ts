@@ -195,11 +195,11 @@ describe('mapFrame', () => {
 
   // Regression: on a desk the dock board covered the map's right edge, Brass Gate under it whenever a board was open.
   it("keeps a desk's board column clear of the map when the map loses little by it", () => {
-    for (const [w, h] of [[1440, 900], [1280, 800], [1920, 1080], [1366, 768]] as const) {
+    for (const [w, h] of [[1440, 900], [1280, 800], [1920, 1080], [1366, 768], [1180, 820]] as const) {
       const centred = computeTransform(box(w, h));
       const t = computeTransform(mapFrame(w, h, { left: 0, bottom: 80 }));
       expect(t.ox + config.MAP_W * t.scale, `${w}x${h}`).toBeLessThanOrEqual(w - 18 - 332 - 12);
-      expect(t.scale).toBeGreaterThanOrEqual(0.9 * centred.scale);
+      expect(t.scale).toBeGreaterThanOrEqual(0.8 * centred.scale);
       expect(t.ox).toBeGreaterThanOrEqual(46);
     }
   });

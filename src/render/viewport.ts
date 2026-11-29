@@ -38,12 +38,14 @@ export interface HudBox {
 
 // The desk's dock board and ship card: 332 px wide, 18 px in from the right (panels.css), and a gap.
 const DESK_PANEL_PX = 18 + 332 + 14;
+// A desk map gives up at most this much of its size to keep the board's column clear.
+const DESK_KEEP = 0.8;
 
 /**
  * An upright phone gets the map across its whole width just under the HUD, so the dock board can
  * open below it as a sheet; a phone on its side gets the full height left of the HUD's column, which
- * the board opens in. A desk keeps the board's column clear when the map loses little by it, else
- * centres the map with the desk margin.
+ * the board opens in. A desk keeps the board's column clear when the map keeps four fifths of its size
+ * there (a hidden dock costs more than a smaller map), else centres the map with the desk margin.
  */
 export function mapFrame(cssW: number, cssH: number, hud: HudBox): MapFrame {
   switch (layoutFor(cssW, cssH)) {
@@ -54,7 +56,7 @@ export function mapFrame(cssW: number, cssH: number, hud: HudBox): MapFrame {
     case 'desk': {
       const full = { x: 46, y: 46, w: cssW - 92, h: cssH - 92, pinTop: false };
       const beside = { ...full, w: cssW - 46 - DESK_PANEL_PX };
-      return fitScale(beside) >= 0.9 * fitScale(full) ? beside : full;
+      return fitScale(beside) >= DESK_KEEP * fitScale(full) ? beside : full;
     }
   }
 }
