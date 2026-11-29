@@ -1,7 +1,7 @@
 import type { Store } from '../state/store';
 import type { MapRenderer } from '../render/MapRenderer';
 import { createGameState } from '../core/setup';
-import { screenToWorld } from '../render/viewport';
+import { screenToWorld, type HudBox } from '../render/viewport';
 import { pickAt, type Pick } from '../render/hitTest';
 import { beginLoad, bookNpc, cancelLoad, commitLoad, idleShips, reposition } from '../state/actions';
 import { compareToBest, loadProgress, recordResult, type BestComparison } from '../state/progress';
@@ -127,9 +127,10 @@ export class GameUI {
     s.events.length = 0;
   }
 
-  /** Where the HUD ends on screen; the map lays itself out under it on a phone. */
-  hudBottom(): number {
-    return this.hud.el.getBoundingClientRect().bottom;
+  /** Where the HUD is on screen; on a phone the map lays itself out under it or beside it. */
+  hudBox(): HudBox {
+    const r = this.hud.el.getBoundingClientRect();
+    return { left: r.left, bottom: r.bottom };
   }
 
   /** The loop advances sim time only while a shift is in progress (not on the title screen). */

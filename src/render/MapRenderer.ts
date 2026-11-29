@@ -1,11 +1,14 @@
-import { polylinePosition, routePolyline, routeProgress } from '../core/geometry';
+import { polylinePosition, remainingPath, routePolyline, routeProgress } from '../core/geometry';
 import type { GameState, Vec2 } from '../core/types';
-import { COL, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground } from './paint';
-import { computeTransform, mapFrame, shipAnchor, type MapFrame, type Transform } from './viewport';
+import { COL, badgeSize, cityRadius, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground, plateSize, plateTextSize } from './paint';
+import { layoutPlates } from './plates';
+import { liveryOf } from './livery';
+import { computeTransform, mapFrame, shipAnchor, type HudBox, type MapFrame, type Transform } from './viewport';
 import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
 import { inviteDocks } from '../state/actions';
 import cityMapUrl from '../assets/zybourne-city.png';
+import { config } from '../config';
 
 /**
  * Make the map's flat white surround transparent by flood-filling near-white from the
@@ -70,7 +73,7 @@ export class MapRenderer {
   private dpr = 1;
   private cssW = 0;
   private cssH = 0;
-  private frame: MapFrame = { margin: 46 };
+  private frame: MapFrame = { x: 46, y: 46, w: 1, h: 1, pinTop: false };
   transform: Transform = { scale: 1, ox: 0, oy: 0 };
   selected: Pick | null = null;
   /** Each dock's nameplate as last drawn (map units), for hit-testing. */
@@ -95,17 +98,23 @@ export class MapRenderer {
     img.src = cityMapUrl;
   }
 
-  /** Re-measure the canvas; `hudBottom` is where the HUD ends, which an upright phone's map sits under. */
-  resize(hudBottom = 0): void {
+  /** Re-measure the canvas; on a phone the map keeps clear of the HUD. */
+  resize(hud: HudBox = { left: 0, bottom: 0 }): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = this.canvas.clientWidth || window.innerWidth;
     const cssH = this.canvas.clientHeight || window.innerHeight;
     this.dpr = dpr;
     this.cssW = cssW;
     this.cssH = cssH;
-    this.frame = mapFrame(cssW, cssH, hudBottom);
+    this.frame = mapFrame(cssW, cssH, hud);
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
+  }
+
+  /** Where the map's middle is across the screen (CSS px), which the desk HUD centres on. */
+  mapCentreX(): number {
+    const t = computeTransform(this.frame);
+    return t.ox + (config.MAP_W * t.scale) / 2;
   }
 
   setSelection(sel: Pick | null): void {
@@ -131,7 +140,7 @@ export class MapRenderer {
     paintScreenBackground(ctx, cssW, cssH);
 
     // world-space content (device = dpr · (world · scale + offset))
-    const t = computeTransform(cssW, cssH, this.frame.margin, this.frame.top);
+    const t = computeTransform(this.frame);
     this.transform = t;
     ctx.setTransform(dpr * t.scale, 0, 0, dpr * t.scale, dpr * t.ox, dpr * t.oy);
     ctx.lineCap = 'round';
@@ -150,13 +159,15 @@ export class MapRenderer {
     const pulse = this.still.matches ? 1 : 0.5 + 0.5 * Math.sin(performance.now() / 220);
     const invite = inviteDocks(s);
 
-    // routes (beneath nodes) — the full multi-stop milk-run polyline
-    for (const ship of s.ships) {
-      const route = ship.route;
-      if (!route || (ship.status !== 'flying' && ship.status !== 'repositioning')) continue;
-      const pts = routePolyline(route.from, route.stops);
-      const prog = routeProgress(route.departedAtMs, route.arriveAtMs, s.clockMs);
-      paintRoutePath(ctx, pts, polylinePosition(pts, prog));
+    // routes (beneath nodes): what is left of each trip, in its ship's colour; a selected ship's on top
+    const sel = this.selected;
+    const selShip = sel?.type === 'ship' ? sel.id : null;
+    const flying = s.ships.filter((sh) => sh.route && (sh.status === 'flying' || sh.status === 'repositioning'));
+    flying.sort((a, b) => Number(a.id === selShip) - Number(b.id === selShip));
+    for (const ship of flying) {
+      const route = ship.route!;
+      const fade = selShip && ship.id !== selShip ? 0.35 : 1;
+      paintRoutePath(ctx, remainingPath(ship.pos, route.stops, route.nextStopIndex), liveryOf(s, ship), fade);
     }
 
     // bookable charters (faint, tethered to the city they hover near)
@@ -178,19 +189,31 @@ export class MapRenderer {
       ctx.restore();
     }
 
-    // cities
+    // cities, each nameplate placed clear of the others
     const hubId = s.cities[0]?.id;
-    const sel = this.selected;
+    const textPx = (id: string) => plateTextSize(id === hubId, t.scale);
+    const badge = badgeSize(t.scale);
+    const plates = layoutPlates(
+      s.cities.map((c) => ({ id: c.id, x: c.x, y: c.y, r: cityRadius(c.id === hubId), badge: badge.r, ...plateSize(ctx, c.name, c.id === hubId, textPx(c.id)) })),
+    );
     this.plates.clear();
     for (const c of s.cities) {
-      const plate = paintCity(ctx, c, {
-        hub: c.id === hubId,
-        activeCount: counts.get(c.id) ?? 0,
-        selected: sel?.type === 'city' && sel.id === c.id,
-        urgent: urgent.has(c.id),
-        invite: invite.has(c.id),
-        pulse,
-      });
+      const plate = plates.get(c.id)!;
+      paintCity(
+        ctx,
+        c,
+        {
+          hub: c.id === hubId,
+          activeCount: counts.get(c.id) ?? 0,
+          selected: sel?.type === 'city' && sel.id === c.id,
+          urgent: urgent.has(c.id),
+          invite: invite.has(c.id),
+          pulse,
+          textPx: textPx(c.id),
+          badge,
+        },
+        plate,
+      );
       this.plates.set(c.id, plate);
     }
 
@@ -210,10 +233,12 @@ export class MapRenderer {
         owned: ship.owned,
         selected: sel?.type === 'ship' && sel.id === ship.id,
         loading: ship.status === 'loading',
+        livery: liveryOf(s, ship),
       });
     }
 
-    // transient feedback (payout float-ups, delivery rings) atop the map
-    this.effects.render(ctx, performance.now());
+    // transient feedback (payout float-ups, delivery rings) atop the map, sized in screen pixels
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.effects.render(ctx, performance.now(), t);
   }
 }

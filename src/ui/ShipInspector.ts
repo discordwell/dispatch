@@ -1,4 +1,5 @@
 import type { GameState } from '../core/types';
+import { liveryOf } from '../render/livery';
 import { formatCountdown, formatMoney } from './format';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -48,7 +49,7 @@ export class ShipInspector {
     this.shipId = shipId;
     const nameOf = (id: string | null) => (id ? (s.cities.find((c) => c.id === id)?.name ?? id) : '—');
 
-    this.title.textContent = ship.shipClass;
+    this.title.innerHTML = `<span class="livery" style="background:${liveryOf(s, ship)}"></span>${ship.shipClass}`;
     this.sub.textContent = ship.owned ? 'your airship' : 'booked charter';
 
     const rows: Array<[string, string]> = [

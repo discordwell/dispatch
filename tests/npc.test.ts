@@ -170,6 +170,18 @@ describe('npc charters', () => {
 });
 
 describe('refreshNpcOffers (charter market generation)', () => {
+  const order = (id: string, originId: string, status: DeliveryRequest['status'], spawnAtMs = 0): DeliveryRequest => ({
+    id,
+    originId,
+    destId: originId === 'a' ? 'b' : 'a',
+    items: [domino(`${id}_0`)],
+    spawnAtMs,
+    expiresAtMs: 999_999,
+    status,
+    baseReward: 100,
+  });
+
+  /** Five docks, an order waiting at each (so every dock has demand) unless `requests` says otherwise. */
   function marketState(over: Partial<GameState> = {}): GameState {
     return {
       levelIndex: 1,
@@ -184,7 +196,7 @@ describe('refreshNpcOffers (charter market generation)', () => {
         { id: 'e', name: 'E', x: 600, y: 500 },
       ],
       ships: [],
-      requests: [],
+      requests: ['a', 'b', 'c', 'd', 'e'].map((d) => order(`r-${d}`, d, 'active')),
       npcOffers: [],
       nextNpcRefreshMs: 999_999,
       outcome: 'playing',
@@ -241,22 +253,64 @@ describe('refreshNpcOffers (charter market generation)', () => {
   });
 
   it('hosts the market only at docks with active demand when any exists', () => {
+    const s = marketState({ requests: [order('r1', 'c', 'active')] });
+    refreshNpcOffers(s);
+    expect(s.npcOffers.length).toBeGreaterThan(0);
+    for (const o of s.npcOffers) expect(o.nearCityId).toBe('c'); // only 'c' has an active order
+  });
+
+  it('before any order is live, waits at the docks whose orders post first', () => {
     const s = marketState({
       requests: [
-        {
-          id: 'r1',
-          originId: 'c',
-          destId: 'a',
-          items: [domino('r1_0')],
-          spawnAtMs: 0,
-          expiresAtMs: 999_999,
-          status: 'active',
-          baseReward: 100,
-        },
+        order('r1', 'c', 'scheduled', 5_000),
+        order('r2', 'c', 'scheduled', 9_000),
+        order('r3', 'd', 'scheduled', 20_000),
+        order('r4', 'e', 'scheduled', 40_000),
+        order('r5', 'b', 'scheduled', 60_000),
+        order('r6', 'a', 'scheduled', 90_000),
       ],
     });
     refreshNpcOffers(s);
     expect(s.npcOffers.length).toBeGreaterThan(0);
-    for (const o of s.npcOffers) expect(o.nearCityId).toBe('c'); // only 'c' has an active order
+    for (const o of s.npcOffers) expect(['c', 'd', 'e']).toContain(o.nearCityId);
+  });
+
+  it('posts no hull where no order is live or coming', () => {
+    const s = marketState({ requests: [order('r1', 'c', 'expired'), order('r2', 'd', 'delivered')] });
+    refreshNpcOffers(s);
+    expect(s.npcOffers).toEqual([]);
+  });
+
+  // Regression: a blimp's random heading could park it on another dock, where it read as a ship waiting there.
+  it('hovers every hire blimp clear of other docks and of the other blimps', () => {
+    for (let level = 1; level <= 5; level++) {
+      const s = createGameState(level);
+      for (const r of s.requests) r.status = 'active';
+      for (let bucket = 0; bucket < 8; bucket++) {
+        s.clockMs = bucket * config.NPC_OFFER_REFRESH_MS;
+        refreshNpcOffers(s);
+        for (const o of s.npcOffers) {
+          for (const c of s.cities) {
+            if (c.id !== o.nearCityId) expect(Math.hypot(c.x - o.spawn.x, c.y - o.spawn.y), `L${level} ${o.id} on ${c.id}`).toBeGreaterThanOrEqual(48);
+          }
+          for (const p of s.npcOffers) {
+            if (p !== o) expect(Math.hypot(p.spawn.x - o.spawn.x, p.spawn.y - o.spawn.y), `L${level} ${o.id} on ${p.id}`).toBeGreaterThanOrEqual(48);
+          }
+        }
+      }
+    }
+  });
+
+  // Regression: the opening market was posted at random docks, so hire blimps hovered for the
+  // whole first rotation where nothing could be hired.
+  it("every level's opening market sits at docks that get an order before it rotates", () => {
+    for (let level = 1; level <= 5; level++) {
+      const s = createGameState(level);
+      expect(s.npcOffers.length).toBeGreaterThan(0);
+      for (const o of s.npcOffers) {
+        const first = Math.min(...s.requests.filter((r) => r.originId === o.nearCityId).map((r) => r.spawnAtMs));
+        expect(first, `L${level} ${o.nearCityId}`).toBeLessThan(config.NPC_OFFER_REFRESH_MS);
+      }
+    }
   });
 });

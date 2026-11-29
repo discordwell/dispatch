@@ -332,7 +332,7 @@
 }
 
 /* Phones: the hold above a sideways manifest strip, the actions in a grid under them. */
-@media (max-width: 640px) {
+@media (max-width: 640px) and (orientation: portrait) {
   .pack-frame {
     width: calc(100vw - 12px);
     max-height: calc(100dvh - 12px);
@@ -426,6 +426,98 @@
   }
   .pack-actions [data-act='commit'] {
     grid-column: 1 / -1;
+  }
+}
+
+/* A phone on its side: header across the top, then the hold, the manifest list, and the
+   buttons in a column at the right, so the whole hold fits the short screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pack-frame {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    border-radius: 10px;
+  }
+  .pack-head {
+    grid-column: 1 / -1;
+    padding: 6px 12px;
+    gap: 12px;
+  }
+  .pack-head .ship {
+    font-size: 1.1rem;
+  }
+  .pack-head-left {
+    flex: 1;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .pack-head-left > div:first-child {
+    flex: none;
+  }
+  .ship-select {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+  }
+  .ship-chip {
+    flex: none;
+    min-height: 32px;
+    white-space: nowrap;
+    font-size: 0.75rem;
+  }
+  .pack-head .hold,
+  .pack-expiring,
+  .pack-tray h3 {
+    font-size: 0.75rem;
+  }
+  .pack-main {
+    min-height: 0;
+    padding: 8px 12px;
+    gap: 14px;
+  }
+  .pack-grid-wrap {
+    width: auto;
+    gap: 6px;
+  }
+  .pack-readout {
+    max-width: 260px;
+    gap: 2px 10px;
+    font-size: 0.78rem;
+  }
+  .pack-tray {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    min-height: 0;
+  }
+  .tray-list {
+    max-height: none;
+    min-height: 0;
+    flex: 1;
+  }
+  .pack-foot {
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    padding: 8px 12px 10px 0;
+    border-top: none;
+  }
+  .pack-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(84px, 1fr));
+    gap: 6px;
+  }
+  .pack-actions .btn {
+    min-height: 40px;
+    padding: 6px 8px;
+  }
+  .pack-actions [data-act='commit'] {
+    grid-column: 1 / -1;
+    min-height: 52px;
   }
 }
 

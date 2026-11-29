@@ -51,6 +51,11 @@ export function polylinePosition(pts: readonly Vec2[], t: number): Vec2 {
   return lerpPoint(pts[i - 1]!, pts[i]!, localT);
 }
 
+/** What is left of a route: from where the ship is now through each stop it has not reached. */
+export function remainingPath(pos: Vec2, stops: readonly { pos: Vec2 }[], nextStopIndex: number): Vec2[] {
+  return [pos, ...stops.slice(nextStopIndex).map((s) => s.pos)];
+}
+
 /** The polyline a route traces: its departure point followed by each stop position. */
 export function routePolyline(from: Vec2, stops: readonly { pos: Vec2 }[]): Vec2[] {
   return [from, ...stops.map((s) => s.pos)];

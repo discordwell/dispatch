@@ -77,3 +77,18 @@ export async function placedCells(page) {
     return out.sort();
   });
 }
+
+/** Docks whose centre is covered by something other than the map, or is off the screen. */
+export async function hiddenDocks(page) {
+  const ids = await page.evaluate(() => window.__dispatch.store.getState().cities.map((c) => c.id));
+  const out = [];
+  for (const id of ids) {
+    const p = await dockPoint(page, id);
+    const top = await page.evaluate(([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return el ? el.id || el.className || el.tagName : 'nothing';
+    }, [p.x, p.y]);
+    if (top !== 'map') out.push(`${id} (under ${top})`);
+  }
+  return out;
+}

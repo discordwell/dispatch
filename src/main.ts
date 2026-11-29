@@ -21,11 +21,17 @@ const renderer = new MapRenderer(canvas);
 const ui = new GameUI(app, canvas, store, renderer);
 
 const layout = (): void => {
-  renderer.resize(ui.hudBottom());
+  const hud = ui.hudBox();
+  // the side sheet on a phone held sideways opens just under the HUD
+  document.documentElement.style.setProperty('--hud-bottom', `${Math.round(hud.bottom)}px`);
+  renderer.resize(hud);
+  document.documentElement.style.setProperty('--map-cx', `${Math.round(renderer.mapCentreX())}px`);
   ui.sync();
 };
 layout();
 window.addEventListener('resize', layout);
+// the HUD changes height when a shift fills it in, and the map and side sheet sit by it
+new ResizeObserver(layout).observe(document.querySelector('.hud')!);
 
 // Dev-only fast-forward: ?speed=8 multiplies sim time (default 1× — real play is unchanged).
 const speed = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);

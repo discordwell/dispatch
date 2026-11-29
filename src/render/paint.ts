@@ -116,11 +116,62 @@ export interface CityPaintOpts {
   /** Orders wait here and nothing has been sent yet this shift: a brass ring breathes round it. */
   invite: boolean;
   pulse: number; // 0..1, for pulsing the badge when a request is about to expire
+  /** Nameplate text size, map units (plateTextSize). */
+  textPx: number;
+  /** The order badge's radius and number size, map units (badgeSize). */
+  badge: BadgeSize;
 }
 
-/** Paints a dock and returns its nameplate's rectangle (map units), which also takes presses. */
-export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: number; y: number }, o: CityPaintOpts): Rect {
-  const R = o.hub ? 15 : 10;
+/** A dock's drawn radius (map units). */
+export function cityRadius(hub: boolean): number {
+  return hub ? 15 : 10;
+}
+
+// The least screen size of a dock's name: a phone draws the map at half size, which left 6 px names.
+export const MIN_PLATE_TEXT_PX = 8.5;
+
+const PLATE_TEXT = { hub: 16, dock: 13 };
+const PLATE_H = { hub: 22, dock: 19 };
+
+/** A nameplate's text size in map units: its desk size, or larger when the map is drawn small. */
+export function plateTextSize(hub: boolean, mapScale: number): number {
+  return Math.max(hub ? PLATE_TEXT.hub : PLATE_TEXT.dock, MIN_PLATE_TEXT_PX / mapScale);
+}
+
+function plateFont(px: number): string {
+  return `600 ${px}px Georgia, 'Times New Roman', serif`;
+}
+
+// The least screen size of the order count in a dock's badge: at desk size a phone drew it at 6 px.
+export const MIN_BADGE_TEXT_PX = 10;
+const BADGE: BadgeSize = { r: 9, text: 12 };
+
+export interface BadgeSize {
+  r: number;
+  text: number;
+}
+
+/** A dock's order badge in map units: its desk size, or larger when the map is drawn small. */
+export function badgeSize(mapScale: number): BadgeSize {
+  const k = Math.max(1, MIN_BADGE_TEXT_PX / (BADGE.text * mapScale));
+  return { r: BADGE.r * k, text: BADGE.text * k };
+}
+
+/** The centre of a dock's order badge, up and to the right of a dock of radius `r`. */
+export function badgeCentre(x: number, y: number, r: number, badgeR: number): { x: number; y: number } {
+  return { x: x + r + badgeR - 7, y: y - r - badgeR + 7 };
+}
+
+/** The size (map units) of a dock's nameplate with its text at `px`; the bezel grows with the text. */
+export function plateSize(ctx: CanvasRenderingContext2D, name: string, hub: boolean, px: number): { w: number; h: number } {
+  ctx.font = plateFont(px);
+  const k = px / (hub ? PLATE_TEXT.hub : PLATE_TEXT.dock);
+  return { w: ctx.measureText(name).width + 20 * k, h: (hub ? PLATE_H.hub : PLATE_H.dock) * k };
+}
+
+/** Paints a dock, its nameplate in `plate` (map units, from layoutPlates). */
+export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: number; y: number }, o: CityPaintOpts, plate: Rect): void {
+  const R = cityRadius(o.hub);
 
   // ground shadow
   ctx.save();
@@ -178,14 +229,11 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
   ctx.stroke();
 
   // label — a small engraved brass nameplate: warm and in-world, legible over the busy map
-  ctx.font = `600 ${o.hub ? 16 : 13}px Georgia, 'Times New Roman', serif`;
+  ctx.font = plateFont(o.textPx);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const tw = ctx.measureText(c.name).width;
-  const plH = o.hub ? 22 : 19;
-  const plW = tw + 20;
-  const plX = c.x - plW / 2;
-  const plY = c.y + R + 7;
+  const { x: plX, y: plY, w: plW, h: plH } = plate;
+  const plCX = plX + plW / 2;
   const plCY = plY + plH / 2;
 
   // plate with a soft drop shadow
@@ -213,74 +261,65 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
 
   // engraved text: a light relief under dark ink
   ctx.fillStyle = 'rgba(255,247,218,0.5)';
-  ctx.fillText(c.name, c.x, plCY + 1);
+  ctx.fillText(c.name, plCX, plCY + 1);
   ctx.fillStyle = COL.sepia1;
-  ctx.fillText(c.name, c.x, plCY);
+  ctx.fillText(c.name, plCX, plCY);
 
   // active-request badge (pulses red when a request is about to expire)
   if (o.activeCount > 0) {
-    const bx = c.x + R + 2;
-    const by = c.y - R - 2;
+    const { x: bx, y: by } = badgeCentre(c.x, c.y, R, o.badge.r);
     const urg = o.urgent ? o.pulse : 0;
     ctx.fillStyle = o.urgent ? COL.dangerHi : COL.danger;
     ctx.shadowColor = 'rgba(224,101,79,0.85)';
     ctx.shadowBlur = 8 + urg * 14;
-    disc(ctx, bx, by, 9 + urg * 2.5);
+    disc(ctx, bx, by, o.badge.r + urg * 2.5);
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = COL.brassHi;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#fff';
-    ctx.font = `700 12px ui-monospace, monospace`;
+    ctx.font = `700 ${o.badge.text}px ui-monospace, monospace`;
     ctx.fillText(String(o.activeCount), bx, by + 1);
   }
-  return { x: plX, y: plY, w: plW, h: plH };
 }
 
-export function paintRoutePath(
-  ctx: CanvasRenderingContext2D,
-  pts: Vec2[],
-  marker: Vec2 | null,
-): void {
+/** The rest of a ship's route in its livery colour; `alpha` fades it while another ship is selected. */
+export function paintRoutePath(ctx: CanvasRenderingContext2D, pts: Vec2[], color: string, alpha = 1): void {
   if (pts.length < 2) return;
   ctx.save();
   // glow
-  ctx.strokeStyle = COL.verd1;
-  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.3 * alpha;
   ctx.lineWidth = 7;
-  ctx.shadowColor = COL.verd2;
-  ctx.shadowBlur = 12;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  polyline(ctx, pts);
+  ctx.stroke();
+  // a dark bed under the dashes, so any colour reads over streets, parks and water
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 0.55 * alpha;
+  ctx.strokeStyle = COL.sepia0;
+  ctx.lineWidth = 3.6;
   polyline(ctx, pts);
   ctx.stroke();
   // dashed core
-  ctx.globalAlpha = 0.9;
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.95 * alpha;
+  ctx.lineWidth = 2.2;
   ctx.setLineDash([10, 8]);
-  ctx.strokeStyle = COL.verd2;
+  ctx.strokeStyle = color;
   polyline(ctx, pts);
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();
-
-  if (marker) {
-    ctx.save();
-    ctx.fillStyle = COL.brassHi;
-    ctx.strokeStyle = COL.sepia1;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(marker.x, marker.y, 3.2, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
 }
 
 export interface ShipPaintOpts {
   owned: boolean;
   selected: boolean;
   loading: boolean;
+  /** Tail fin colour, matching the ship's route; an unhired charter has none. */
+  livery?: string;
 }
 
 export function paintAirship(ctx: CanvasRenderingContext2D, pos: Vec2, angle: number, o: ShipPaintOpts): void {
@@ -315,7 +354,7 @@ export function paintAirship(ctx: CanvasRenderingContext2D, pos: Vec2, angle: nu
   ctx.stroke();
 
   // tail fin
-  ctx.fillStyle = o.owned ? COL.brass0 : '#244c44';
+  ctx.fillStyle = o.livery ?? (o.owned ? COL.brass0 : '#244c44');
   ctx.beginPath();
   ctx.moveTo(-L + 1, 0);
   ctx.lineTo(-L - 6, -6);
