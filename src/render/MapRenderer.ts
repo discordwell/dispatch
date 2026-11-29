@@ -1,6 +1,6 @@
 import { polylinePosition, remainingPath, routePolyline, routeProgress } from '../core/geometry';
 import type { GameState, Vec2 } from '../core/types';
-import { COL, cityRadius, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground, plateSize } from './paint';
+import { COL, cityRadius, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground, plateSize, plateTextSize } from './paint';
 import { layoutPlates } from './plates';
 import { liveryOf } from './livery';
 import { computeTransform, mapFrame, shipAnchor, type HudBox, type MapFrame, type Transform } from './viewport';
@@ -184,8 +184,9 @@ export class MapRenderer {
 
     // cities, each nameplate placed clear of the others
     const hubId = s.cities[0]?.id;
+    const textPx = (id: string) => plateTextSize(id === hubId, t.scale);
     const plates = layoutPlates(
-      s.cities.map((c) => ({ id: c.id, x: c.x, y: c.y, r: cityRadius(c.id === hubId), ...plateSize(ctx, c.name, c.id === hubId) })),
+      s.cities.map((c) => ({ id: c.id, x: c.x, y: c.y, r: cityRadius(c.id === hubId), ...plateSize(ctx, c.name, c.id === hubId, textPx(c.id)) })),
     );
     this.plates.clear();
     for (const c of s.cities) {
@@ -200,6 +201,7 @@ export class MapRenderer {
           urgent: urgent.has(c.id),
           invite: invite.has(c.id),
           pulse,
+          textPx: textPx(c.id),
         },
         plate,
       );

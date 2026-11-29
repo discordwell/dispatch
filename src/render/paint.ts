@@ -116,6 +116,8 @@ export interface CityPaintOpts {
   /** Orders wait here and nothing has been sent yet this shift: a brass ring breathes round it. */
   invite: boolean;
   pulse: number; // 0..1, for pulsing the badge when a request is about to expire
+  /** Nameplate text size, map units (plateTextSize). */
+  textPx: number;
 }
 
 /** A dock's drawn radius (map units). */
@@ -123,14 +125,26 @@ export function cityRadius(hub: boolean): number {
   return hub ? 15 : 10;
 }
 
-function plateFont(hub: boolean): string {
-  return `600 ${hub ? 16 : 13}px Georgia, 'Times New Roman', serif`;
+// The least screen size of a dock's name: a phone draws the map at half size, which left 6 px names.
+export const MIN_PLATE_TEXT_PX = 8.5;
+
+const PLATE_TEXT = { hub: 16, dock: 13 };
+const PLATE_H = { hub: 22, dock: 19 };
+
+/** A nameplate's text size in map units: its desk size, or larger when the map is drawn small. */
+export function plateTextSize(hub: boolean, mapScale: number): number {
+  return Math.max(hub ? PLATE_TEXT.hub : PLATE_TEXT.dock, MIN_PLATE_TEXT_PX / mapScale);
 }
 
-/** The size (map units) of a dock's nameplate. */
-export function plateSize(ctx: CanvasRenderingContext2D, name: string, hub: boolean): { w: number; h: number } {
-  ctx.font = plateFont(hub);
-  return { w: ctx.measureText(name).width + 20, h: hub ? 22 : 19 };
+function plateFont(px: number): string {
+  return `600 ${px}px Georgia, 'Times New Roman', serif`;
+}
+
+/** The size (map units) of a dock's nameplate with its text at `px`; the bezel grows with the text. */
+export function plateSize(ctx: CanvasRenderingContext2D, name: string, hub: boolean, px: number): { w: number; h: number } {
+  ctx.font = plateFont(px);
+  const k = px / (hub ? PLATE_TEXT.hub : PLATE_TEXT.dock);
+  return { w: ctx.measureText(name).width + 20 * k, h: (hub ? PLATE_H.hub : PLATE_H.dock) * k };
 }
 
 /** Paints a dock, its nameplate in `plate` (map units, from layoutPlates). */
@@ -193,7 +207,7 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
   ctx.stroke();
 
   // label — a small engraved brass nameplate: warm and in-world, legible over the busy map
-  ctx.font = plateFont(o.hub);
+  ctx.font = plateFont(o.textPx);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const { x: plX, y: plY, w: plW, h: plH } = plate;
