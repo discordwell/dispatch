@@ -7,34 +7,77 @@ export interface Transform {
   oy: number;
 }
 
-/** Where the map sits on screen: a margin on every side, or a fixed top edge instead of centring. */
-export interface MapFrame {
-  margin: number;
-  top?: number;
+/** Widest upright screen laid out as a phone; the stylesheets' upright rules use the same breakpoint. */
+export const PHONE_MAX_W = 640;
+/** Tallest sideways screen laid out as a phone on its side; the stylesheets' landscape rules match it. */
+export const SIDEWAYS_MAX_H = 500;
+
+export type Layout = 'desk' | 'upright' | 'sideways';
+
+/** Which of the three layouts a screen gets (the CSS media queries mirror this). */
+export function layoutFor(cssW: number, cssH: number): Layout {
+  if (cssW <= PHONE_MAX_W && cssH >= cssW) return 'upright';
+  if (cssH <= SIDEWAYS_MAX_H && cssW > cssH) return 'sideways';
+  return 'desk';
 }
 
-/** Widest screen laid out as a phone; the same breakpoint as the stylesheets' phone rules. */
-export const PHONE_MAX_W = 640;
+/** Where the map may sit on screen (CSS px); it hugs the box's top when `pinTop`, else centres in it. */
+export interface MapFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  pinTop: boolean;
+}
+
+/** Where the HUD is on screen: an upright phone's map sits under it, a sideways phone's beside it. */
+export interface HudBox {
+  left: number;
+  bottom: number;
+}
 
 /**
  * An upright phone gets the map across its whole width just under the HUD, so the dock board can
- * open below it as a sheet; anything else centres the map with the desk margin.
+ * open below it as a sheet; a phone on its side gets the full height left of the HUD's column, which
+ * the board opens in; anything else centres the map with the desk margin.
  */
-export function mapFrame(cssW: number, cssH: number, hudBottom: number): MapFrame {
-  if (cssW <= PHONE_MAX_W && cssH > cssW) return { margin: 6, top: hudBottom + 6 };
-  return { margin: 46 };
+export function mapFrame(cssW: number, cssH: number, hud: HudBox): MapFrame {
+  switch (layoutFor(cssW, cssH)) {
+    case 'upright':
+      return { x: 6, y: hud.bottom + 6, w: cssW - 12, h: cssH - hud.bottom - 12, pinTop: true };
+    case 'sideways':
+      return { x: 6, y: 6, w: hud.left - 12, h: cssH - 12, pinTop: false };
+    case 'desk':
+      return { x: 46, y: 46, w: cssW - 92, h: cssH - 92, pinTop: false };
+  }
 }
 
-/** Fit the MAP_W×MAP_H world into the canvas (letterboxed, centered unless `top` pins it). */
-export function computeTransform(cssW: number, cssH: number, margin = 46, top?: number): Transform {
-  const availW = Math.max(1, cssW - margin * 2);
-  const availH = Math.max(1, cssH - (top ?? margin) - margin);
-  const scale = Math.min(availW / config.MAP_W, availH / config.MAP_H);
+/** Fit the MAP_W×MAP_H world into its frame (letterboxed, centred unless the frame pins it to the top). */
+export function computeTransform(f: MapFrame): Transform {
+  const scale = Math.min(Math.max(1, f.w) / config.MAP_W, Math.max(1, f.h) / config.MAP_H);
   return {
     scale,
-    ox: (cssW - config.MAP_W * scale) / 2,
-    oy: top ?? (cssH - config.MAP_H * scale) / 2,
+    ox: f.x + (f.w - config.MAP_W * scale) / 2,
+    oy: f.pinTop ? f.y : f.y + (f.h - config.MAP_H * scale) / 2,
   };
+}
+
+// A hold cell's side (CSS px): full size on a desk, shrunk on a phone until the hold and its controls fit.
+const CELL_PX = 40;
+const MIN_CELL_PX = 28;
+// Height an upright phone's hold screen spends on everything but the hold (header, readout, manifest strip, buttons).
+const UPRIGHT_CHROME_PX = 380;
+// Height a sideways phone's hold screen spends on its header, readout and margins; the buttons sit beside the hold.
+const SIDEWAYS_CHROME_PX = 130;
+
+export function holdCellPx(viewW: number, viewH: number, holdW: number, holdH: number): number {
+  const layout = layoutFor(viewW, viewH);
+  if (layout === 'desk') return CELL_PX;
+  const fit =
+    layout === 'upright'
+      ? Math.min(Math.floor((viewH - UPRIGHT_CHROME_PX) / holdH), Math.floor((viewW - 48) / holdW))
+      : Math.min(Math.floor((viewH - SIDEWAYS_CHROME_PX) / holdH), Math.floor((viewW * 0.4) / holdW));
+  return Math.max(MIN_CELL_PX, Math.min(CELL_PX, fit));
 }
 
 export function worldToScreen(p: Vec2, t: Transform): Vec2 {

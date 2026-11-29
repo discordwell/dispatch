@@ -403,7 +403,7 @@
 }
 
 /* Phones: the dock board and ship card open as a sheet under the map, not over it. */
-@media (max-width: 640px) {
+@media (max-width: 640px) and (orientation: portrait) {
   .panel {
     top: auto;
     left: 6px;
@@ -450,5 +450,41 @@
   }
   .result-actions .btn {
     min-height: 40px;
+  }
+}
+
+/* A phone on its side: the board and ship card fill the column under the HUD, beside the map. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .panel {
+    top: calc(var(--hud-bottom, 64px) + 6px);
+    right: 6px;
+    bottom: 6px;
+    width: var(--side-w);
+    max-height: none;
+    border-radius: 10px;
+  }
+  .panel-head {
+    padding: 8px 12px 6px;
+  }
+  .panel-body {
+    padding: 8px 10px 10px;
+    gap: 8px;
+  }
+  .panel-foot .btn,
+  .inspect-actions .btn {
+    min-height: 40px;
+  }
+  .section-label,
+  .panel-sub,
+  .kv .k,
+  .reposition-banner {
+    font-size: 0.75rem;
+  }
+  .reposition-banner {
+    top: auto;
+    bottom: 10px;
+    left: calc((100vw - var(--side-w)) / 2);
+    width: max-content;
+    max-width: calc(100vw - var(--side-w) - 80px);
   }
 }

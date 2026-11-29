@@ -43,11 +43,13 @@ parameterized by `LevelConfig`, so "5 levels" is genuinely just data.
 | `src/state/actions.ts` | intents: beginLoad / commitLoad / cancelLoad / reposition / bookNpc, splitNet, buildMilkRun + read selectors | – |
 | `src/state/progress.ts` | campaign progress (unlocks, best earnings) in localStorage; pure `applyResult` + `compareToBest` | – |
 | `src/engine/loop.ts` | rAF driver + pure `planTicks` fixed-timestep accumulator | ◐ |
-| `src/render/MapRenderer.ts` | Canvas: city-map raster (+white knockout), multi-stop routes, docks, airships | – |
+| `src/render/MapRenderer.ts` | Canvas: city-map raster (+white knockout), the legs left of each route, docks, airships | – |
 | `src/render/paint.ts` | procedural brass/parchment/glow draw helpers | – |
-| `src/render/viewport.ts` | world↔screen transform; `mapFrame` (an upright phone's map spans the width under the HUD); where a ship is drawn (fan-out at docks) | – |
+| `src/render/viewport.ts` | world↔screen transform; `layoutFor` (desk, upright phone, phone on its side; the CSS media queries mirror it) and `mapFrame` (upright: the map spans the width under the HUD; sideways: full height beside the HUD's column); hold cell size per layout; where a docked ship hovers (rows of three, no two hulls touching) | ✓ |
+| `src/render/plates.ts` | where each dock's nameplate goes: centred under its dock, inside the frame, clear of other plates and docks | ✓ |
+| `src/render/livery.ts` | each airship's colour, worn on its tail fin and its route | ✓ |
 | `src/render/hitTest.ts` | what a press on the map means: a drawn ship (topmost wins), then a dock's nameplate, then the nearest within a finger's reach | – |
-| `src/render/effects.ts` | transient feedback: payout float-ups, delivery rings, fee floats | – |
+| `src/render/effects.ts` | transient feedback in screen pixels (16 px text at least): payout float-ups, delivery and expiry rings, fee floats | ◐ |
 | `src/ui/GameUI.ts` | top-level controller: selection, campaign flow, canvas clicks, per-frame sync | – |
 | `src/ui/Hud.ts` | money, shift clock, threshold progress | – |
 | `src/ui/RequestBoard.ts` | dock board: orders here + incoming; Load Cargo + Hire-charter actions | – |

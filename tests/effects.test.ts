@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Effects, MIN_FLOAT_PX } from '../src/render/effects';
-import { computeTransform } from '../src/render/viewport';
+import { computeTransform, mapFrame } from '../src/render/viewport';
+
+const desk = () => computeTransform(mapFrame(1440, 900, { left: 0, bottom: 0 }));
 
 /** A 2D context that records the text it is asked to draw and the font it was drawn in. */
 function recorder() {
@@ -26,7 +28,7 @@ function recorder() {
 describe('map feedback', () => {
   // Regression: 'expired' and '+§' were drawn in map units, so a phone's half-size map gave 9 px words.
   it('draws an expiry and a payout legibly on a phone-sized map', () => {
-    const phone = computeTransform(390, 844, 6, 70);
+    const phone = computeTransform(mapFrame(390, 844, { left: 6, bottom: 64 }));
     expect(phone.scale).toBeLessThan(0.6);
     const fx = new Effects();
     fx.expire({ x: 100, y: 100 }, 0);
@@ -39,16 +41,16 @@ describe('map feedback', () => {
   });
 
   it('keeps the desk size: text grows with the map', () => {
-    const desk = computeTransform(1440, 900);
+    const t = desk();
     const fx = new Effects();
     fx.expire({ x: 100, y: 100 }, 0);
     const { ctx, texts } = recorder();
-    fx.render(ctx, 0, desk);
-    expect(texts[0]!.px).toBe(Math.round(18 * desk.scale));
+    fx.render(ctx, 0, t);
+    expect(texts[0]!.px).toBe(Math.round(18 * t.scale));
   });
 
   it('places each float over its map point and lets it rise, then drops it', () => {
-    const t = computeTransform(1440, 900);
+    const t = desk();
     const fx = new Effects();
     fx.deliver({ x: 370, y: 455 }, 10, 0);
     const a = recorder();

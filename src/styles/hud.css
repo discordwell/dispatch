@@ -137,8 +137,9 @@
   filter: brightness(1.06);
 }
 
-/* Phones: one full-width strip; the name gives way first, nothing smaller than 12 px. */
-@media (max-width: 640px) {
+/* Phones: one strip; the name gives way first, nothing smaller than 12 px. The breakpoints mirror
+   layoutFor in render/viewport.ts. */
+@media (max-width: 640px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
   .hud {
     top: 6px;
     left: 6px;
@@ -194,12 +195,30 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (orientation: portrait) {
   .mute-btn {
     left: auto;
     right: 8px;
     bottom: auto;
     top: 72px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* A phone on its side: the HUD heads a column on the right; the map takes the height left of it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --side-w: clamp(250px, 40vw, 360px);
+  }
+  .hud {
+    left: auto;
+    right: 6px;
+    width: var(--side-w);
+  }
+  .mute-btn {
+    left: 10px;
+    bottom: 10px;
     width: 40px;
     height: 40px;
   }

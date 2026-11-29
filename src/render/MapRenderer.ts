@@ -3,7 +3,7 @@ import type { GameState, Vec2 } from '../core/types';
 import { COL, cityRadius, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground, plateSize } from './paint';
 import { layoutPlates } from './plates';
 import { liveryOf } from './livery';
-import { computeTransform, mapFrame, shipAnchor, type MapFrame, type Transform } from './viewport';
+import { computeTransform, mapFrame, shipAnchor, type HudBox, type MapFrame, type Transform } from './viewport';
 import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
 import { inviteDocks } from '../state/actions';
@@ -72,7 +72,7 @@ export class MapRenderer {
   private dpr = 1;
   private cssW = 0;
   private cssH = 0;
-  private frame: MapFrame = { margin: 46 };
+  private frame: MapFrame = { x: 46, y: 46, w: 1, h: 1, pinTop: false };
   transform: Transform = { scale: 1, ox: 0, oy: 0 };
   selected: Pick | null = null;
   /** Each dock's nameplate as last drawn (map units), for hit-testing. */
@@ -97,15 +97,15 @@ export class MapRenderer {
     img.src = cityMapUrl;
   }
 
-  /** Re-measure the canvas; `hudBottom` is where the HUD ends, which an upright phone's map sits under. */
-  resize(hudBottom = 0): void {
+  /** Re-measure the canvas; on a phone the map keeps clear of the HUD. */
+  resize(hud: HudBox = { left: 0, bottom: 0 }): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = this.canvas.clientWidth || window.innerWidth;
     const cssH = this.canvas.clientHeight || window.innerHeight;
     this.dpr = dpr;
     this.cssW = cssW;
     this.cssH = cssH;
-    this.frame = mapFrame(cssW, cssH, hudBottom);
+    this.frame = mapFrame(cssW, cssH, hud);
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
   }
@@ -133,7 +133,7 @@ export class MapRenderer {
     paintScreenBackground(ctx, cssW, cssH);
 
     // world-space content (device = dpr · (world · scale + offset))
-    const t = computeTransform(cssW, cssH, this.frame.margin, this.frame.top);
+    const t = computeTransform(this.frame);
     this.transform = t;
     ctx.setTransform(dpr * t.scale, 0, 0, dpr * t.scale, dpr * t.ox, dpr * t.oy);
     ctx.lineCap = 'round';

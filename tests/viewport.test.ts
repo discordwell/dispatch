@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { computeTransform, mapFrame, worldToScreen, screenToWorld, shipAnchor } from '../src/render/viewport';
+import { computeTransform, holdCellPx, layoutFor, mapFrame, worldToScreen, screenToWorld, shipAnchor, type MapFrame } from '../src/render/viewport';
+
+/** A frame `m` in from every edge of a w×h canvas, map centred: the desk's frame with m = 46. */
+const box = (w: number, h: number, m = 46): MapFrame => ({ x: m, y: m, w: w - 2 * m, h: h - 2 * m, pinTop: false });
 import { config } from '../src/config';
 import type { Airship, GameState, LevelConfig, Vec2 } from '../src/core/types';
 
@@ -61,7 +64,7 @@ function state(ships: Airship[], cities = [{ id: 'a', name: 'A', x: 100, y: 100 
 describe('computeTransform', () => {
   it('scales by the limiting axis and centers the map within the margin', () => {
     // A canvas matching the map aspect ratio (765×600) plus a 46px margin on every side.
-    const t = computeTransform(765 + 92, 600 + 92, 46);
+    const t = computeTransform(box(765 + 92, 600 + 92));
     expect(t.scale).toBeCloseTo(1); // both axes give exactly 1 → fits at native size
     // centered: equal letterbox on each side (here, just the margin)
     expect(t.ox).toBeCloseTo(46);
@@ -69,7 +72,7 @@ describe('computeTransform', () => {
   });
 
   it('letterboxes horizontally when the canvas is wider than the map aspect', () => {
-    const t = computeTransform(4000, 600 + 92, 46); // very wide, height-limited
+    const t = computeTransform(box(4000, 600 + 92)); // very wide, height-limited
     expect(t.scale).toBeCloseTo((600 + 92 - 92) / config.MAP_H); // height is the binding constraint
     // map drawn narrower than the canvas → centered with a large horizontal offset
     expect(t.ox).toBeGreaterThan(t.oy);
@@ -77,13 +80,13 @@ describe('computeTransform', () => {
   });
 
   it('letterboxes vertically when the canvas is taller than the map aspect', () => {
-    const t = computeTransform(765 + 92, 4000, 46); // tall, width-limited
+    const t = computeTransform(box(765 + 92, 4000)); // tall, width-limited
     expect(t.scale).toBeCloseTo((765 + 92 - 92) / config.MAP_W);
     expect(t.oy).toBeGreaterThan(t.ox);
   });
 
   it('stays finite and positive for a zero-size canvas (not yet laid out)', () => {
-    const t = computeTransform(0, 0);
+    const t = computeTransform(box(0, 0));
     expect(t.scale).toBeGreaterThan(0);
     expect(Number.isFinite(t.scale)).toBe(true);
     expect(Number.isFinite(t.ox)).toBe(true);
@@ -93,7 +96,7 @@ describe('computeTransform', () => {
 
 describe('worldToScreen / screenToWorld', () => {
   it('places the world origin and far corner at the transform edges', () => {
-    const t = computeTransform(1200, 800);
+    const t = computeTransform(box(1200, 800));
     expect(worldToScreen({ x: 0, y: 0 }, t)).toEqual({ x: t.ox, y: t.oy });
     expect(worldToScreen({ x: config.MAP_W, y: config.MAP_H }, t)).toEqual({
       x: t.ox + config.MAP_W * t.scale,
@@ -102,7 +105,7 @@ describe('worldToScreen / screenToWorld', () => {
   });
 
   it('round-trips: screenToWorld inverts worldToScreen (the click→world contract)', () => {
-    const transforms = [computeTransform(1200, 800), computeTransform(4000, 500), computeTransform(640, 1400)];
+    const transforms = [computeTransform(box(1200, 800)), computeTransform(box(4000, 500)), computeTransform(box(640, 1400))];
     const pts: Vec2[] = [
       { x: 0, y: 0 },
       { x: 370, y: 455 }, // a real dock coordinate
@@ -183,19 +186,58 @@ describe('shipAnchor', () => {
 
 describe('mapFrame', () => {
   it('lays an upright phone map across the width under the HUD, leaving the lower half free', () => {
-    const hudBottom = 62;
-    const f = mapFrame(390, 844, hudBottom);
-    const t = computeTransform(390, 844, f.margin, f.top);
+    const hud = { left: 6, bottom: 62 };
+    const t = computeTransform(mapFrame(390, 844, hud));
     expect(config.MAP_W * t.scale).toBeGreaterThan(370); // the old centred frame gave 298 px
-    expect(t.oy).toBeGreaterThan(hudBottom);
+    expect(t.oy).toBeGreaterThan(hud.bottom);
     expect(t.oy + config.MAP_H * t.scale).toBeLessThan(844 / 2);
   });
 
   it('leaves a desk window exactly as before: centred with the desk margin', () => {
-    const f = mapFrame(1440, 900, 80);
-    expect(computeTransform(1440, 900, f.margin, f.top)).toEqual(computeTransform(1440, 900));
-    // a phone on its side is not an upright phone
-    const side = mapFrame(844, 390, 60);
-    expect(computeTransform(844, 390, side.margin, side.top)).toEqual(computeTransform(844, 390));
+    const t = computeTransform(mapFrame(1440, 900, { left: 360, bottom: 80 }));
+    expect(t.scale).toBeCloseTo((900 - 92) / config.MAP_H);
+    expect(t.ox).toBeCloseTo((1440 - config.MAP_W * t.scale) / 2);
+    expect(t.oy).toBeCloseTo(46);
+  });
+
+  // Regression: a phone on its side got the desk frame, a 298 px tall map under the HUD and the board.
+  it('gives a phone on its side the full height beside the HUD column', () => {
+    for (const [w, h, side] of [[844, 390, 338], [932, 430, 360], [667, 375, 267], [740, 360, 296]] as const) {
+      const hud = { left: w - 6 - side, bottom: 62 };
+      const t = computeTransform(mapFrame(w, h, hud));
+      expect(t.ox, `${w}x${h}`).toBeGreaterThanOrEqual(6);
+      expect(t.ox + config.MAP_W * t.scale).toBeLessThanOrEqual(hud.left - 6);
+      expect(t.oy).toBeGreaterThanOrEqual(6);
+      expect(t.oy + config.MAP_H * t.scale).toBeLessThanOrEqual(h - 6);
+      expect(config.MAP_W * t.scale).toBeGreaterThan(0.5 * (w - side)); // most of the space left of the column
+    }
+  });
+});
+
+describe('layoutFor', () => {
+  it('tells an upright phone, a phone on its side and a desk apart', () => {
+    expect(layoutFor(390, 844)).toBe('upright');
+    expect(layoutFor(844, 390)).toBe('sideways');
+    expect(layoutFor(667, 375)).toBe('sideways');
+    expect(layoutFor(1440, 900)).toBe('desk');
+    expect(layoutFor(1024, 768)).toBe('desk');
+    expect(layoutFor(620, 560)).toBe('desk'); // short and wide but taller than a phone on its side
+  });
+});
+
+describe('holdCellPx', () => {
+  const hulls = [[4, 4], [5, 6], [6, 8]] as const;
+  it('keeps desk cells at full size', () => {
+    for (const [w, h] of hulls) expect(holdCellPx(1440, 900, w, h)).toBe(40);
+  });
+
+  it("fits every hull on a phone on its side, cells still a finger's size", () => {
+    for (const [vw, vh] of [[844, 390], [932, 430], [667, 375], [740, 360], [915, 412]] as const) {
+      for (const [w, h] of hulls) {
+        const cell = holdCellPx(vw, vh, w, h);
+        expect(cell, `${vw}x${vh} ${w}x${h}`).toBeGreaterThanOrEqual(28);
+        expect(h * cell + 130).toBeLessThanOrEqual(vh);
+      }
+    }
   });
 });

@@ -6,12 +6,11 @@ import { liveryOf } from '../render/livery';
 import type { Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
 import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
+import { holdCellPx } from '../render/viewport';
 
 const CELL = 40;
 // A press that travels further than this is a drag, not a click.
 const DRAG_PX = 6;
-// On a phone the hold stacks over the manifest and the actions; this much height is theirs.
-const STACKED_CHROME_PX = 380;
 // Pieces are colored by DESTINATION so the player can see, at a glance, which drop each goes to.
 const DEST_COLORS = ['#c79a2e', '#3a7d6e', '#a8632e', '#6f7d33', '#9a7414', '#b9813a', '#5fae9b', '#a83232'];
 
@@ -236,12 +235,7 @@ export class PackingOverlay {
 
   // ── setup / rendering ────────────────────────────────────────────────────────
   private buildGrid(): void {
-    const stacked = window.innerWidth <= 640;
-    const fit = Math.min(
-      Math.floor((window.innerHeight - STACKED_CHROME_PX) / this.h),
-      Math.floor((window.innerWidth - 48) / this.w),
-    );
-    this.cell = stacked ? Math.max(28, Math.min(CELL, fit)) : CELL;
+    this.cell = holdCellPx(window.innerWidth, window.innerHeight, this.w, this.h);
     this.gridEl.style.gridTemplateColumns = `repeat(${this.w}, ${this.cell}px)`;
     this.gridEl.style.gridAutoRows = `${this.cell}px`;
     this.cells.forEach((c) => c.remove());
