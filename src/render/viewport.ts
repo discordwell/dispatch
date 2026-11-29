@@ -15,9 +15,8 @@ export const SIDEWAYS_MAX_H = 500;
 export type Layout = 'desk' | 'upright' | 'sideways';
 
 /**
- * Where the map, HUD and boards go; main.ts publishes it as <html data-layout> for the stylesheets.
- * Ruling 2026-11-29 (coordinator): a window too narrow to keep the desk board's column clear lays out
- * like a phone of its orientation, as a board over most docks costs more than a smaller map.
+ * Where the map, HUD and boards go (<html data-layout>, set in main.ts). Ruling 2026-11-29 (coordinator):
+ * a window too narrow for the desk board's column lays out like a phone, as a board over docks costs more.
  */
 export function layoutFor(cssW: number, cssH: number): Layout {
   if (cssH >= cssW) return deskKeepsColumn(cssW, cssH) ? 'desk' : 'upright';
