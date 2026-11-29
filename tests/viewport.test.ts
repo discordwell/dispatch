@@ -267,6 +267,13 @@ describe('holdCellPx', () => {
   const hulls = [[4, 4], [5, 6], [6, 8]] as const;
   it('keeps desk cells at full size', () => {
     for (const [w, h] of hulls) expect(holdCellPx(1440, 900, w, h)).toBe(40);
+    for (const [w, h] of hulls) expect(holdCellPx(1366, 768, w, h)).toBe(40);
+  });
+
+  // Regression: in a 620x560 window the Leviathan's hold ran 56 px past its frame (measured: 270 px left for 8 rows).
+  it('shrinks desk cells until the tallest hold fits a short window', () => {
+    expect(8 * holdCellPx(620, 560, 6, 8)).toBeLessThanOrEqual(270);
+    expect(holdCellPx(620, 560, 6, 8)).toBeGreaterThanOrEqual(28);
   });
 
   it("fits every hull on a phone on its side, cells still a finger's size", () => {
