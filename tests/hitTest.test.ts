@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { shipAnchor } from '../src/render/viewport';
 import { pickAt } from '../src/render/hitTest';
 import type { Airship, GameState, LevelConfig } from '../src/core/types';
 
@@ -76,13 +77,12 @@ describe('pickAt', () => {
     expect(pickAt(s, { x: 302, y: 300 })).toEqual({ type: 'ship', id: 's2' });
   });
 
-  it('picks the visible (topmost) ship among several fanned out at one dock', () => {
-    // Two idle ships at city 'a' fan to x = 100 ± 15, y = 66; the midpoint is inside
-    // both pick radii and s2 is the one drawn on top.
+  it('picks each ship docked side by side by a press on it', () => {
     const s = baseState({ ships: [idleAt('s1', 'a', 100, 100), idleAt('s2', 'a', 100, 100)] });
-    expect(pickAt(s, { x: 100, y: 66 })).toEqual({ type: 'ship', id: 's2' });
-    // Off to the left fan position only s1 remains in range.
-    expect(pickAt(s, { x: 85 - 10, y: 66 })).toEqual({ type: 'ship', id: 's1' });
+    for (const id of ['s1', 's2']) {
+      const a = shipAnchor(s, s.ships.find((sh) => sh.id === id)!);
+      expect(pickAt(s, a)).toEqual({ type: 'ship', id });
+    }
   });
 
   it('prefers a ship over the city underneath it', () => {

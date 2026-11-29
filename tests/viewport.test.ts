@@ -133,27 +133,46 @@ describe('shipAnchor', () => {
     expect(shipAnchor(s, s.ships[0]!)).toEqual({ x: 100, y: 100 - 34 });
   });
 
-  it('fans several docked ships symmetrically around the dock (the contract hit-testing relies on)', () => {
-    const a = ship({ id: 's1' });
-    const b = ship({ id: 's2' });
-    const s = state([a, b]);
-    // n=2, spread 30 → ±15 about the dock x; both 34px above it
-    expect(shipAnchor(s, a)).toEqual({ x: 100 - 15, y: 66 });
-    expect(shipAnchor(s, b)).toEqual({ x: 100 + 15, y: 66 });
-
-    const c = ship({ id: 's3' });
-    const s3 = state([a, b, c]);
-    expect(shipAnchor(s3, a).x).toBe(100 - 30);
-    expect(shipAnchor(s3, b).x).toBe(100);
-    expect(shipAnchor(s3, c).x).toBe(100 + 30);
+  // Regression: idle ships at one dock were spaced closer than a hull is long, so they overlapped.
+  it('docks up to six ships at one dock with no two hulls touching', () => {
+    const hull = (p: Vec2) => ({ l: p.x - 23, r: p.x + 17, t: p.y - 7, b: p.y + 11 });
+    for (let n = 1; n <= 6; n++) {
+      const ships = Array.from({ length: n }, (_, i) => ship({ id: `s${i}`, status: i === 0 ? 'loading' : 'idle' }));
+      const s = state(ships, [{ id: 'a', name: 'A', x: 370, y: 455 }]);
+      const boxes = ships.map((sh) => hull(shipAnchor(s, sh)));
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const [p, q] = [boxes[i]!, boxes[j]!];
+          const apart = p.r < q.l || q.r < p.l || p.b < q.t || q.b < p.t;
+          expect(apart, `${n} ships: ${i} and ${j}`).toBe(true);
+        }
+      }
+    }
   });
 
-  it('counts a loading ship as a fan-out sibling', () => {
+  it('fans a row symmetrically about the dock, above it', () => {
+    const [a, b, c] = [ship({ id: 's1' }), ship({ id: 's2' }), ship({ id: 's3' })];
+    const s = state([a, b, c]);
+    const xs = [a, b, c].map((sh) => shipAnchor(s, sh).x);
+    expect(xs[1]).toBe(100);
+    expect(xs[0]! + xs[2]!).toBe(200);
+    for (const sh of [a, b, c]) expect(shipAnchor(s, sh).y).toBe(66);
+  });
+
+  it('keeps a crowd at an edge dock on the map', () => {
+    const ships = [ship({ id: 's1' }), ship({ id: 's2' }), ship({ id: 's3' })];
+    const west = state(ships, [{ id: 'a', name: 'A', x: 55, y: 320 }]);
+    for (const sh of ships) expect(shipAnchor(west, sh).x - 23).toBeGreaterThanOrEqual(12);
+    const east = state(ships, [{ id: 'a', name: 'A', x: 710, y: 250 }]);
+    for (const sh of ships) expect(shipAnchor(east, sh).x + 17).toBeLessThanOrEqual(config.MAP_W - 12);
+  });
+
+  it('counts a loading ship as a sibling', () => {
     const idle = ship({ id: 's1', status: 'idle' });
     const loading = ship({ id: 's2', status: 'loading' });
     const s = state([idle, loading]);
-    expect(shipAnchor(s, idle)).toEqual({ x: 85, y: 66 });
-    expect(shipAnchor(s, loading)).toEqual({ x: 115, y: 66 });
+    expect(shipAnchor(s, idle).x).toBeLessThan(100);
+    expect(shipAnchor(s, loading).x).toBeGreaterThan(100);
   });
 
   it('falls back to the raw position when the docked ship has no known city', () => {

@@ -45,9 +45,26 @@ export function screenToWorld(p: Vec2, t: Transform): Vec2 {
   return { x: (p.x - t.ox) / t.scale, y: (p.y - t.oy) / t.scale };
 }
 
+// Docked ships hover in rows of three above their dock, spaced so no two hulls touch
+// (a hull spans 23 map units behind its centre and 17 ahead, 7 above and 11 below).
+const SLOT_DX = 46;
+const SLOT_DY = 24;
+const PER_ROW = 3;
+const HOVER_Y = 34;
+// How close to the map's side and top edges a docked hull's centre may sit (inside the brass frame).
+const EDGE_X = 38;
+const EDGE_Y = 18;
+
+/** Offset from its dock of the i-th of n ships docked there. */
+export function dockSlot(i: number, n: number): Vec2 {
+  const row = Math.floor(i / PER_ROW);
+  const inRow = Math.min(PER_ROW, n - row * PER_ROW);
+  return { x: (i - row * PER_ROW - (inRow - 1) / 2) * SLOT_DX, y: -HOVER_Y - row * SLOT_DY };
+}
+
 /**
  * Where a ship is drawn (and hit-tested). Flying ships use their live position;
- * idle/loading ships hover just above their city, fanned out if several share it.
+ * idle/loading ships hover just above their dock in slots, the group kept on the map.
  */
 export function shipAnchor(s: GameState, ship: Airship): Vec2 {
   if (ship.status === 'flying' || ship.status === 'repositioning') return ship.pos;
@@ -57,8 +74,12 @@ export function shipAnchor(s: GameState, ship: Airship): Vec2 {
     (o) =>
       (o.status === 'idle' || o.status === 'loading') && o.locationId === ship.locationId,
   );
-  const i = Math.max(0, siblings.indexOf(ship));
   const n = siblings.length;
-  const spread = 30;
-  return { x: city.x + (i - (n - 1) / 2) * spread, y: city.y - 34 };
+  const slots = siblings.map((_, i) => dockSlot(i, n));
+  const xs = slots.map((p) => city.x + p.x);
+  const ys = slots.map((p) => city.y + p.y);
+  const dx = Math.max(0, EDGE_X - Math.min(...xs)) - Math.max(0, Math.max(...xs) - (config.MAP_W - EDGE_X));
+  const dy = Math.max(0, EDGE_Y - Math.min(...ys));
+  const mine = slots[Math.max(0, siblings.indexOf(ship))]!;
+  return { x: city.x + mine.x + dx, y: city.y + mine.y + dy };
 }
