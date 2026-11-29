@@ -33,6 +33,16 @@
   font-size: 1.2rem;
   letter-spacing: 0.02em;
 }
+/* an airship's colour, as its tail fin and route wear it on the map */
+.livery {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  border: 1px solid rgba(26, 16, 8, 0.7);
+  vertical-align: 0.05em;
+}
 .panel-sub {
   font-size: 0.62rem;
   letter-spacing: 0.22em;

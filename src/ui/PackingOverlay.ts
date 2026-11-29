@@ -2,6 +2,7 @@ import { boundingBox, gripCell, orientedCells } from '../core/polyomino';
 import { buildOccupancy, canPlace, cellAtPoint, fillRatio, idx, pieceAt } from '../core/packing';
 import { computePayout, loadedValue } from '../core/payout';
 import { activeRequestsAt } from '../state/actions';
+import { liveryOf } from '../render/livery';
 import type { Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
 import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
@@ -223,7 +224,8 @@ export class PackingOverlay {
         // Where it waits tells same-class hulls apart, and which must fly in before it loads.
         const where = !sh.owned ? `§${sh.charterCost}` : sh.locationId === this.dockId ? 'here' : this.nameOf(sh.locationId ?? '');
         const tag = `${sh.holdW}×${sh.holdH} · ${where}`;
-        return `<button class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}">${sh.shipClass} <span>${tag}</span></button>`;
+        const swatch = `<i class="livery" style="background:${liveryOf(s, sh)}"></i>`;
+        return `<button class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}">${swatch}${sh.shipClass} <span>${tag}</span></button>`;
       })
       .join('');
   }

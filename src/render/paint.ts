@@ -249,49 +249,42 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
   }
 }
 
-export function paintRoutePath(
-  ctx: CanvasRenderingContext2D,
-  pts: Vec2[],
-  marker: Vec2 | null,
-): void {
+/** The rest of a ship's route in its livery colour; `alpha` fades it while another ship is selected. */
+export function paintRoutePath(ctx: CanvasRenderingContext2D, pts: Vec2[], color: string, alpha = 1): void {
   if (pts.length < 2) return;
   ctx.save();
   // glow
-  ctx.strokeStyle = COL.verd1;
-  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.3 * alpha;
   ctx.lineWidth = 7;
-  ctx.shadowColor = COL.verd2;
-  ctx.shadowBlur = 12;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  polyline(ctx, pts);
+  ctx.stroke();
+  // a dark bed under the dashes, so any colour reads over streets, parks and water
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 0.55 * alpha;
+  ctx.strokeStyle = COL.sepia0;
+  ctx.lineWidth = 3.6;
   polyline(ctx, pts);
   ctx.stroke();
   // dashed core
-  ctx.globalAlpha = 0.9;
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.95 * alpha;
+  ctx.lineWidth = 2.2;
   ctx.setLineDash([10, 8]);
-  ctx.strokeStyle = COL.verd2;
+  ctx.strokeStyle = color;
   polyline(ctx, pts);
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();
-
-  if (marker) {
-    ctx.save();
-    ctx.fillStyle = COL.brassHi;
-    ctx.strokeStyle = COL.sepia1;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(marker.x, marker.y, 3.2, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
 }
 
 export interface ShipPaintOpts {
   owned: boolean;
   selected: boolean;
   loading: boolean;
+  /** Tail fin colour, matching the ship's route; an unhired charter has none. */
+  livery?: string;
 }
 
 export function paintAirship(ctx: CanvasRenderingContext2D, pos: Vec2, angle: number, o: ShipPaintOpts): void {
@@ -326,7 +319,7 @@ export function paintAirship(ctx: CanvasRenderingContext2D, pos: Vec2, angle: nu
   ctx.stroke();
 
   // tail fin
-  ctx.fillStyle = o.owned ? COL.brass0 : '#244c44';
+  ctx.fillStyle = o.livery ?? (o.owned ? COL.brass0 : '#244c44');
   ctx.beginPath();
   ctx.moveTo(-L + 1, 0);
   ctx.lineTo(-L - 6, -6);

@@ -1,7 +1,8 @@
-import { polylinePosition, routePolyline, routeProgress } from '../core/geometry';
+import { polylinePosition, remainingPath, routePolyline, routeProgress } from '../core/geometry';
 import type { GameState, Vec2 } from '../core/types';
 import { COL, cityRadius, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground, plateSize } from './paint';
 import { layoutPlates } from './plates';
+import { liveryOf } from './livery';
 import { computeTransform, mapFrame, shipAnchor, type MapFrame, type Transform } from './viewport';
 import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
@@ -151,13 +152,15 @@ export class MapRenderer {
     const pulse = this.still.matches ? 1 : 0.5 + 0.5 * Math.sin(performance.now() / 220);
     const invite = inviteDocks(s);
 
-    // routes (beneath nodes) — the full multi-stop milk-run polyline
-    for (const ship of s.ships) {
-      const route = ship.route;
-      if (!route || (ship.status !== 'flying' && ship.status !== 'repositioning')) continue;
-      const pts = routePolyline(route.from, route.stops);
-      const prog = routeProgress(route.departedAtMs, route.arriveAtMs, s.clockMs);
-      paintRoutePath(ctx, pts, polylinePosition(pts, prog));
+    // routes (beneath nodes): what is left of each trip, in its ship's colour; a selected ship's on top
+    const sel = this.selected;
+    const selShip = sel?.type === 'ship' ? sel.id : null;
+    const flying = s.ships.filter((sh) => sh.route && (sh.status === 'flying' || sh.status === 'repositioning'));
+    flying.sort((a, b) => Number(a.id === selShip) - Number(b.id === selShip));
+    for (const ship of flying) {
+      const route = ship.route!;
+      const fade = selShip && ship.id !== selShip ? 0.35 : 1;
+      paintRoutePath(ctx, remainingPath(ship.pos, route.stops, route.nextStopIndex), liveryOf(s, ship), fade);
     }
 
     // bookable charters (faint, tethered to the city they hover near)
@@ -181,7 +184,6 @@ export class MapRenderer {
 
     // cities, each nameplate placed clear of the others
     const hubId = s.cities[0]?.id;
-    const sel = this.selected;
     const plates = layoutPlates(
       s.cities.map((c) => ({ id: c.id, x: c.x, y: c.y, r: cityRadius(c.id === hubId), ...plateSize(ctx, c.name, c.id === hubId) })),
     );
@@ -220,6 +222,7 @@ export class MapRenderer {
         owned: ship.owned,
         selected: sel?.type === 'ship' && sel.id === ship.id,
         loading: ship.status === 'loading',
+        livery: liveryOf(s, ship),
       });
     }
 

@@ -9,6 +9,7 @@ import {
   cumulativeLengths,
   polylinePosition,
   routePolyline,
+  remainingPath,
   nearestNeighbourOrder,
 } from '../src/core/geometry';
 
@@ -127,5 +128,16 @@ describe('nearestNeighbourOrder', () => {
     const before = input.map(id);
     nearestNeighbourOrder({ x: 0, y: 0 }, input, id);
     expect(input.map(id)).toEqual(before); // input untouched
+  });
+});
+
+describe('remainingPath', () => {
+  const stops = [{ pos: { x: 10, y: 0 } }, { pos: { x: 10, y: 10 } }, { pos: { x: 0, y: 10 } }];
+  it('runs from the ship through every stop it has not reached', () => {
+    expect(remainingPath({ x: 4, y: 0 }, stops, 0)).toEqual([{ x: 4, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]);
+    expect(remainingPath({ x: 10, y: 6 }, stops, 1)).toEqual([{ x: 10, y: 6 }, { x: 10, y: 10 }, { x: 0, y: 10 }]);
+  });
+  it('is just the ship once every stop is behind it', () => {
+    expect(remainingPath({ x: 0, y: 10 }, stops, 3)).toEqual([{ x: 0, y: 10 }]);
   });
 });
