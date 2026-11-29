@@ -118,9 +118,24 @@ export interface CityPaintOpts {
   pulse: number; // 0..1, for pulsing the badge when a request is about to expire
 }
 
-/** Paints a dock and returns its nameplate's rectangle (map units), which also takes presses. */
-export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: number; y: number }, o: CityPaintOpts): Rect {
-  const R = o.hub ? 15 : 10;
+/** A dock's drawn radius (map units). */
+export function cityRadius(hub: boolean): number {
+  return hub ? 15 : 10;
+}
+
+function plateFont(hub: boolean): string {
+  return `600 ${hub ? 16 : 13}px Georgia, 'Times New Roman', serif`;
+}
+
+/** The size (map units) of a dock's nameplate. */
+export function plateSize(ctx: CanvasRenderingContext2D, name: string, hub: boolean): { w: number; h: number } {
+  ctx.font = plateFont(hub);
+  return { w: ctx.measureText(name).width + 20, h: hub ? 22 : 19 };
+}
+
+/** Paints a dock, its nameplate in `plate` (map units, from layoutPlates). */
+export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: number; y: number }, o: CityPaintOpts, plate: Rect): void {
+  const R = cityRadius(o.hub);
 
   // ground shadow
   ctx.save();
@@ -178,14 +193,11 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
   ctx.stroke();
 
   // label — a small engraved brass nameplate: warm and in-world, legible over the busy map
-  ctx.font = `600 ${o.hub ? 16 : 13}px Georgia, 'Times New Roman', serif`;
+  ctx.font = plateFont(o.hub);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const tw = ctx.measureText(c.name).width;
-  const plH = o.hub ? 22 : 19;
-  const plW = tw + 20;
-  const plX = c.x - plW / 2;
-  const plY = c.y + R + 7;
+  const { x: plX, y: plY, w: plW, h: plH } = plate;
+  const plCX = plX + plW / 2;
   const plCY = plY + plH / 2;
 
   // plate with a soft drop shadow
@@ -213,9 +225,9 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
 
   // engraved text: a light relief under dark ink
   ctx.fillStyle = 'rgba(255,247,218,0.5)';
-  ctx.fillText(c.name, c.x, plCY + 1);
+  ctx.fillText(c.name, plCX, plCY + 1);
   ctx.fillStyle = COL.sepia1;
-  ctx.fillText(c.name, c.x, plCY);
+  ctx.fillText(c.name, plCX, plCY);
 
   // active-request badge (pulses red when a request is about to expire)
   if (o.activeCount > 0) {
@@ -235,7 +247,6 @@ export function paintCity(ctx: CanvasRenderingContext2D, c: { name: string; x: n
     ctx.font = `700 12px ui-monospace, monospace`;
     ctx.fillText(String(o.activeCount), bx, by + 1);
   }
-  return { x: plX, y: plY, w: plW, h: plH };
 }
 
 export function paintRoutePath(

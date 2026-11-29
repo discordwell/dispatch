@@ -1,6 +1,7 @@
 import { polylinePosition, routePolyline, routeProgress } from '../core/geometry';
 import type { GameState, Vec2 } from '../core/types';
-import { COL, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground } from './paint';
+import { COL, cityRadius, paintAirship, paintCity, paintCityMap, paintRoutePath, paintScreenBackground, plateSize } from './paint';
+import { layoutPlates } from './plates';
 import { computeTransform, mapFrame, shipAnchor, type MapFrame, type Transform } from './viewport';
 import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
@@ -178,19 +179,28 @@ export class MapRenderer {
       ctx.restore();
     }
 
-    // cities
+    // cities, each nameplate placed clear of the others
     const hubId = s.cities[0]?.id;
     const sel = this.selected;
+    const plates = layoutPlates(
+      s.cities.map((c) => ({ id: c.id, x: c.x, y: c.y, r: cityRadius(c.id === hubId), ...plateSize(ctx, c.name, c.id === hubId) })),
+    );
     this.plates.clear();
     for (const c of s.cities) {
-      const plate = paintCity(ctx, c, {
-        hub: c.id === hubId,
-        activeCount: counts.get(c.id) ?? 0,
-        selected: sel?.type === 'city' && sel.id === c.id,
-        urgent: urgent.has(c.id),
-        invite: invite.has(c.id),
-        pulse,
-      });
+      const plate = plates.get(c.id)!;
+      paintCity(
+        ctx,
+        c,
+        {
+          hub: c.id === hubId,
+          activeCount: counts.get(c.id) ?? 0,
+          selected: sel?.type === 'city' && sel.id === c.id,
+          urgent: urgent.has(c.id),
+          invite: invite.has(c.id),
+          pulse,
+        },
+        plate,
+      );
       this.plates.set(c.id, plate);
     }
 
