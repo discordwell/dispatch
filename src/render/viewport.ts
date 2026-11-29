@@ -36,10 +36,14 @@ export interface HudBox {
   bottom: number;
 }
 
+// The desk's dock board and ship card: 332 px wide, 18 px in from the right (panels.css), and a gap.
+const DESK_PANEL_PX = 18 + 332 + 14;
+
 /**
  * An upright phone gets the map across its whole width just under the HUD, so the dock board can
  * open below it as a sheet; a phone on its side gets the full height left of the HUD's column, which
- * the board opens in; anything else centres the map with the desk margin.
+ * the board opens in. A desk keeps the board's column clear when the map loses little by it, else
+ * centres the map with the desk margin.
  */
 export function mapFrame(cssW: number, cssH: number, hud: HudBox): MapFrame {
   switch (layoutFor(cssW, cssH)) {
@@ -47,14 +51,21 @@ export function mapFrame(cssW: number, cssH: number, hud: HudBox): MapFrame {
       return { x: 6, y: hud.bottom + 6, w: cssW - 12, h: cssH - hud.bottom - 12, pinTop: true };
     case 'sideways':
       return { x: 6, y: 6, w: hud.left - 12, h: cssH - 12, pinTop: false };
-    case 'desk':
-      return { x: 46, y: 46, w: cssW - 92, h: cssH - 92, pinTop: false };
+    case 'desk': {
+      const full = { x: 46, y: 46, w: cssW - 92, h: cssH - 92, pinTop: false };
+      const beside = { ...full, w: cssW - 46 - DESK_PANEL_PX };
+      return fitScale(beside) >= 0.9 * fitScale(full) ? beside : full;
+    }
   }
+}
+
+function fitScale(f: MapFrame): number {
+  return Math.min(Math.max(1, f.w) / config.MAP_W, Math.max(1, f.h) / config.MAP_H);
 }
 
 /** Fit the MAP_W×MAP_H world into its frame (letterboxed, centred unless the frame pins it to the top). */
 export function computeTransform(f: MapFrame): Transform {
-  const scale = Math.min(Math.max(1, f.w) / config.MAP_W, Math.max(1, f.h) / config.MAP_H);
+  const scale = fitScale(f);
   return {
     scale,
     ox: f.x + (f.w - config.MAP_W * scale) / 2,

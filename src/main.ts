@@ -25,6 +25,7 @@ const layout = (): void => {
   // the side sheet on a phone held sideways opens just under the HUD
   document.documentElement.style.setProperty('--hud-bottom', `${Math.round(hud.bottom)}px`);
   renderer.resize(hud);
+  document.documentElement.style.setProperty('--map-cx', `${Math.round(renderer.mapCentreX())}px`);
   ui.sync();
 };
 layout();

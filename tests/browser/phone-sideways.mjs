@@ -1,19 +1,7 @@
 // On a phone held sideways the map takes the full height beside a column holding the HUD and,
 // when a dock is pressed, its board: no dock sits under either. Run with --mobile at a sideways
 // size such as 844x390 or 667x375 (phone-dispatch checks the hold screen at the same sizes).
-import { assert, dockPoint, press, startShift } from './lib.mjs';
-
-/** Docks whose centre is covered by something other than the map, or off the screen. */
-async function hiddenDocks(page) {
-  const ids = await page.evaluate(() => window.__dispatch.store.getState().cities.map((c) => c.id));
-  const out = [];
-  for (const id of ids) {
-    const p = await dockPoint(page, id);
-    const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id ?? 'nothing', [p.x, p.y]);
-    if (top !== 'map') out.push(`${id} (${top})`);
-  }
-  return out;
-}
+import { assert, dockPoint, hiddenDocks, press, startShift } from './lib.mjs';
 
 export default async ({ page, url }) => {
   await startShift(page, url, 5);

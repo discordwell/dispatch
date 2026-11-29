@@ -8,6 +8,7 @@ import type { Pick, Rect } from './hitTest';
 import { Effects } from './effects';
 import { inviteDocks } from '../state/actions';
 import cityMapUrl from '../assets/zybourne-city.png';
+import { config } from '../config';
 
 /**
  * Make the map's flat white surround transparent by flood-filling near-white from the
@@ -108,6 +109,12 @@ export class MapRenderer {
     this.frame = mapFrame(cssW, cssH, hud);
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
+  }
+
+  /** Where the map's middle is across the screen (CSS px), which the desk HUD centres on. */
+  mapCentreX(): number {
+    const t = computeTransform(this.frame);
+    return t.ox + (config.MAP_W * t.scale) / 2;
   }
 
   setSelection(sel: Pick | null): void {
