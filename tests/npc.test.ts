@@ -281,6 +281,26 @@ describe('refreshNpcOffers (charter market generation)', () => {
     expect(s.npcOffers).toEqual([]);
   });
 
+  // Regression: a blimp's random heading could park it on another dock, where it read as a ship waiting there.
+  it('hovers every hire blimp clear of other docks and of the other blimps', () => {
+    for (let level = 1; level <= 5; level++) {
+      const s = createGameState(level);
+      for (const r of s.requests) r.status = 'active';
+      for (let bucket = 0; bucket < 8; bucket++) {
+        s.clockMs = bucket * config.NPC_OFFER_REFRESH_MS;
+        refreshNpcOffers(s);
+        for (const o of s.npcOffers) {
+          for (const c of s.cities) {
+            if (c.id !== o.nearCityId) expect(Math.hypot(c.x - o.spawn.x, c.y - o.spawn.y), `L${level} ${o.id} on ${c.id}`).toBeGreaterThanOrEqual(48);
+          }
+          for (const p of s.npcOffers) {
+            if (p !== o) expect(Math.hypot(p.spawn.x - o.spawn.x, p.spawn.y - o.spawn.y), `L${level} ${o.id} on ${p.id}`).toBeGreaterThanOrEqual(48);
+          }
+        }
+      }
+    }
+  });
+
   // Regression: the opening market was posted at random docks, so hire blimps hovered for the
   // whole first rotation where nothing could be hired.
   it("every level's opening market sits at docks that get an order before it rotates", () => {

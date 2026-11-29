@@ -20,6 +20,9 @@ function shuffled<T>(rng: Rng, arr: readonly T[]): T[] {
   return a;
 }
 
+// Map units a hire blimp keeps from any other dock or blimp.
+const OFFER_CLEARANCE = 48;
+
 /** The first few docks to receive orders, in posting order: where the market waits before any order is live. */
 function firstToPost(s: GameState): City[] {
   const ids: string[] = [];
@@ -61,17 +64,26 @@ export function refreshNpcOffers(s: GameState): void {
     const nSizes = clamp(1 + randInt(rng, 0, config.NPC_MAX_SIZES_PER_DOCK - 1), 1, classes.length);
     const sizes = shuffled(rng, classes).slice(0, nSizes);
     sizes.forEach((cls, j) => {
-      const ang = rng() * Math.PI * 2;
       const dist = d + j * 26;
+      // A hire blimp hovers clear of every other dock and blimp, so it never reads as a ship waiting there.
+      let spawn = { x: city.x, y: city.y };
+      for (let tries = 0; tries < 12; tries++) {
+        const ang = rng() * Math.PI * 2;
+        spawn = {
+          x: clamp(city.x + Math.cos(ang) * dist, 40, config.MAP_W - 40),
+          y: clamp(city.y + Math.sin(ang) * dist, 40, config.MAP_H - 40),
+        };
+        const clear =
+          s.cities.every((c) => c.id === city.id || Math.hypot(c.x - spawn.x, c.y - spawn.y) >= OFFER_CLEARANCE) &&
+          offers.every((o) => Math.hypot(o.spawn.x - spawn.x, o.spawn.y - spawn.y) >= OFFER_CLEARANCE);
+        if (clear) break;
+      }
       offers.push({
         id: `npc${bucket}_${i}_${cls.name}`,
         shipClass: cls.name,
         holdW: cls.holdW,
         holdH: cls.holdH,
-        spawn: {
-          x: clamp(city.x + Math.cos(ang) * dist, 40, config.MAP_W - 40),
-          y: clamp(city.y + Math.sin(ang) * dist, 40, config.MAP_H - 40),
-        },
+        spawn,
         nearCityId: city.id,
         cost: cls.charterCost,
       });
