@@ -10,11 +10,8 @@ import { beginLoad, cancelLoad, commitLoad, idleShips } from '../src/state/actio
 import type { PolyominoItem } from '../src/core/types';
 
 /**
- * Multi-load reference policy with the real bottleneck: one dispatcher packs one ship at a
- * time (a pack costs overhead + perItem·items), loading several orders from a dock into one
- * milk-run and auto-unloading at each stop. Charters unused → a conservative lower bound on a
- * deliberate human's take. `maxItems` caps how much is packed per dispatch (a player keeps the
- * fleet cycling rather than over-packing one ship). Mirrors `measure-balance.ts`.
+ * measure-balance's policy: one dispatcher packs one ship at a time (overhead + perItem a piece, at
+ * most `maxItems` a load) into multi-order milk-runs, no charters; a lower bound on a careful player.
  */
 function playGatedCapped(idx: number, perItem: number, overhead: number, maxItems: number): number {
   const s = createGameState(idx);
@@ -95,9 +92,8 @@ describe('levels', () => {
   });
 
   it('orders persist long enough to assemble multi-stop loads', () => {
-    // The milk-run batching strategy needs an order to outlive the time to free a ship,
-    // fly to its dock, pack, and route. Guard the minimum lifetime so a future tweak can't
-    // silently shrink windows back to where carrying multiple orders at once dies.
+    // Batching needs an order to outlive freeing a ship, flying in, packing and routing; the minimum
+    // lifetime is pinned so a tweak cannot quietly end it.
     for (const lvl of LEVELS) {
       expect(
         lvl.spawn.expiryMs[0],

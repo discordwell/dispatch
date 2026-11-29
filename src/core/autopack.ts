@@ -2,9 +2,8 @@ import type { Placement, PolyominoItem, Rotation } from './types';
 import { canPlace, placementCells, idx } from './packing';
 
 /**
- * Greedy first-fit packer. NOT a player feature (the game is hand-packed) — this is
- * a utility for tests, the M4 scaffold, and headless playthroughs. It packs the
- * largest items first and takes the first valid orientation/position for each.
+ * Greedy first-fit packer for tests and headless balance runs, not a player feature: largest
+ * items first, each at its first valid orientation and position.
  */
 export function autoPack(w: number, h: number, items: readonly PolyominoItem[]): Placement[] {
   const occupied = new Uint8Array(w * h);

@@ -42,10 +42,8 @@ const DESK_PANEL_PX = 18 + 332 + 14;
 const DESK_KEEP = 0.8;
 
 /**
- * An upright phone gets the map across its whole width just under the HUD, so the dock board can
- * open below it as a sheet; a phone on its side gets the full height left of the HUD's column, which
- * the board opens in. A desk keeps the board's column clear when the map keeps four fifths of its size
- * there (a hidden dock costs more than a smaller map), else centres the map with the desk margin.
+ * Upright phone: the map spans the width under the HUD and the board opens below. Sideways: full height
+ * beside the HUD's column. Desk: the board's column stays clear when the map keeps 4/5 of its size.
  */
 export function mapFrame(cssW: number, cssH: number, hud: HudBox): MapFrame {
   switch (layoutFor(cssW, cssH)) {

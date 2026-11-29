@@ -42,9 +42,8 @@ export function canPlace(
 }
 
 /**
- * Derive the occupancy grid from a list of placements. `ok` is false if any
- * placement is out of bounds or overlaps another — the source of truth is always
- * `placements`, never a stored grid, so this can't go stale.
+ * The occupancy grid derived from the placements (never stored, so never stale). `ok` is false
+ * when a placement is out of bounds or overlaps another.
  */
 export function buildOccupancy(
   w: number,
@@ -72,10 +71,8 @@ export function buildOccupancy(
 }
 
 /**
- * Which placed piece (if any) covers `cell` — the hit-test behind lifting and removing a
- * placed piece in the packing overlay. Returns the owning itemId, or null if the cell is
- * empty. The first placement in iteration order that covers the cell wins (placements on a
- * valid hold never overlap, so order is immaterial there).
+ * The placed piece covering `cell`, or null: the hit-test behind lifting and removing a piece.
+ * Placements on a valid hold never overlap, so the first match is the only one.
  */
 export function pieceAt(
   placements: Iterable<Placement>,
@@ -93,10 +90,8 @@ export function pieceAt(
 }
 
 /**
- * Map a point to the hold cell under it, or null when it falls outside the w×h grid.
- * `origin` must be the grid's CONTENT corner — for a DOM grid that's the border-box corner
- * plus the border widths (clientLeft/Top); measuring from the border box instead skews
- * every hit by the border width.
+ * The hold cell under a point, or null outside the grid. `origin` is the grid's content corner
+ * (border box plus clientLeft/Top); measured from the border box, every hit is off by the border.
  */
 export function cellAtPoint(
   point: { x: number; y: number },

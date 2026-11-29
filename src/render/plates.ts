@@ -42,9 +42,8 @@ function dockBoxes(d: PlateRequest): Box[] {
 }
 
 /**
- * Where each dock's nameplate goes: centred under its dock and inside the frame. A plate that would
- * cover a plate placed before it or another dock slides sideways when a small slide clears it and
- * the plate still spans its dock; otherwise it moves down past what it hit. Higher docks go first.
+ * Each dock's nameplate, higher docks first: centred under its dock inside the frame; one that hits a
+ * placed plate or dock slides sideways when a small slide clears it, else moves down past it.
  */
 export function layoutPlates(docks: readonly PlateRequest[]): Map<string, Rect> {
   const order = docks.slice().sort((a, b) => a.y - b.y || a.x - b.x);

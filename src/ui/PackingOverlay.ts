@@ -29,11 +29,8 @@ export interface PackingCallbacks {
 }
 
 /**
- * The cargo puzzle, now dock-scoped: the tray holds the items of EVERY active order at the
- * dock, grouped and colored by destination. Pack any subset across orders into one hold;
- * the ship then milk-runs to each destination, auto-unloading as it goes. Drag a manifest
- * piece onto the hold, or click/tap it and then a cell; R/F or the buttons rotate/flip; press a
- * placed piece to lift it. The sim keeps running underneath — the live clock makes dawdling cost you.
+ * The cargo puzzle: every active order's pieces at the dock, coloured by destination, go into one
+ * hold. A piece drags, or is clicked or tapped and then a cell; the sim keeps running underneath.
  */
 export class PackingOverlay {
   readonly el: HTMLElement;
@@ -205,9 +202,8 @@ export class PackingOverlay {
   }
 
   /**
-   * Chips to switch which idle owned ship loads at this dock (hidden if only one option).
-   * Re-rendered live from syncClock — a ship that lands mid-pack becomes switchable — but
-   * only when the eligible set actually changes (signature-gated, like the tray).
+   * Chips to switch which idle owned ship loads here (hidden with one choice), rebuilt from syncClock
+   * when the eligible set changes, so a ship that lands mid-pack joins them.
    */
   private renderShipSelect(s: GameState, activeId: string): void {
     const eligible = s.ships.filter((sh) => (sh.owned && sh.status === 'idle') || sh.id === activeId);
@@ -493,9 +489,7 @@ export class PackingOverlay {
       if (owner) this.removePlaced(owner);
     });
 
-    // The ✕ badge on a placed piece removes it. It lives inside the pointer-events:none
-    // pieces layer but re-enables clicks on itself; stop the event so the grid doesn't also
-    // treat it as a lift-click on the same piece.
+    // A placed piece's ✕ removes it; the click stops here so the grid does not also lift the piece.
     this.piecesLayer.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-remove]');
       if (!btn) return;

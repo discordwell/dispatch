@@ -1,6 +1,5 @@
-// On a phone the whole hold screen fits: the hold, every manifest price and the Load & Dispatch
-// button are on screen, with one ship (shift 1) or five (shift 5), and a tapped load flies.
-// Run with --mobile, at the device's own size and at 390x844.
+// On a phone the whole hold screen fits (hold, every manifest price, Load & Dispatch) with one ship or
+// five, and a tapped load flies. Run with --mobile at the device's size and at 390x844.
 import { assert, cellPoint, openFirstLoad, press, pressEl, startShift } from './lib.mjs';
 
 async function offscreen(page) {

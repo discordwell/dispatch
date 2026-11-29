@@ -88,9 +88,8 @@ describe('nearestNeighbourOrder', () => {
   const id = (p: { id: string }) => p.id;
 
   it('hops to the closest remaining point at each step (not just sorted by start distance)', () => {
-    // Start at the origin. Distance-from-start order would be A(30) C(40) B(60); but greedy
-    // visits A, then B (A→B is 30 vs A→C 50), then C — a different order. This is the property
-    // the milk-run router depends on, and the case the old 2-stop tests (which tied) never hit.
+    // From the origin, distance order would be A C B, but greedy goes A, then B (30 < 50), then C:
+    // the property the milk-run router needs.
     const start = { x: 0, y: 0 };
     const A = { id: 'a', x: 30, y: 0 };
     const B = { id: 'b', x: 60, y: 0 };

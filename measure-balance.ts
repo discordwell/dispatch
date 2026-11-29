@@ -1,8 +1,6 @@
 /**
- * Throwaway balance harness: plays each level with the REAL game code under a realistic
- * multi-load dispatcher policy, at a few packing speeds. One dispatcher acts serially —
- * while packing one ship the clock runs and the rest of the fleet waits. Prints achievable
- * earnings so thresholds can be set as a fraction of a good player's take. Run with vite-node.
+ * Plays every level with the real game code, one dispatcher packing one ship at a time while the
+ * clock runs, at a few packing speeds; prints the take beside each threshold. Run with vite-node.
  */
 import { createGameState } from './src/core/setup';
 import { step } from './src/core/sim';

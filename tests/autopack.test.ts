@@ -5,13 +5,8 @@ import { orientedCells } from '../src/core/polyomino';
 import type { Cell, Placement, PolyominoItem } from '../src/core/types';
 
 /**
- * `autoPack` is the greedy first-fit packer behind every headless playthrough — `autoAssign`,
- * `tests/levels.test` (the winnability proof), and `measure-balance.ts`. None of those would be
- * meaningful if autoPack produced an INVALID pack: an out-of-bounds or overlapping placement
- * makes `commitLoad`'s own `buildOccupancy(...).ok` check reject the load, quietly craters the
- * dispatcher's earnings, and turns the balance numbers into noise. So this file pins the contract
- * autoPack must keep — validity above all — plus the heuristic (largest-first, uses orientation)
- * that the balance tuning assumes. Pure, deterministic, no DOM.
+ * autoPack underwrites every headless playthrough (autoAssign, the winnability proof, measure-balance),
+ * so an invalid pack would quietly wreck them: these pin validity first, then largest-first and rotation.
  */
 
 const C = (x: number, y: number): Cell => ({ x, y });
@@ -130,9 +125,8 @@ describe('autoPack — heuristic the balance harness assumes', () => {
   });
 
   it('largest-first changes the OUTCOME: it fits the big piece a small-first pass would block', () => {
-    // 2×3 hold. The P-pentomino fills 5 of 6 cells; a domino fills 2. They cannot coexist.
-    // Largest-first places the pentomino (fill 5/6). A naive small-first pass would seat the
-    // domino and then fail to fit the pentomino (fill 2/6) — so this discriminates the sort.
+    // 2×3 hold: the P-pentomino (5 cells) and a domino cannot both fit. Largest-first seats the
+    // pentomino; small-first would seat the domino and then miss the pentomino.
     const p5 = item('p5', [C(0, 0), C(1, 0), C(0, 1), C(1, 1), C(0, 2)], 50); // P-pentomino, bbox 2×3
     const dom = item('dom', [C(0, 0), C(1, 0)], 20);
     const placements = autoPack(2, 3, [dom, p5]); // domino listed first to prove the re-sort

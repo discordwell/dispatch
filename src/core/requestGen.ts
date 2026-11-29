@@ -3,13 +3,8 @@ import { getShapesForTiers } from '../data/shapes';
 import type { City, DeliveryRequest, LevelConfig, PolyominoItem } from './types';
 
 /**
- * Precompute the whole shift's request schedule, deterministically from the level
- * seed. `maxConcurrent` is enforced against spawn/expire windows so the board never
- * exceeds it (assignment only ever frees slots earlier at runtime).
- *
- * RNG is drawn in a fixed order per created request (origin, dest, item count, then
- * per item: shape + value-per-cell, then lifetime, then the gap to the next spawn),
- * which keeps schedules reproducible.
+ * The shift's whole request schedule from the level seed, never more than `maxConcurrent` live. RNG
+ * is drawn in a fixed order per request (origin, dest, count, items, lifetime, gap) to stay reproducible.
  */
 export function generateRequests(level: LevelConfig, cities: readonly City[]): DeliveryRequest[] {
   if (cities.length < 2) throw new Error('generateRequests needs at least 2 cities');

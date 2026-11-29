@@ -11,10 +11,8 @@ import cityMapUrl from '../assets/zybourne-city.png';
 import { config } from '../config';
 
 /**
- * Make the map's flat white surround transparent by flood-filling near-white from the
- * border inward, so the sepia panel shows behind the city instead of a bright rectangle.
- * Edge-contiguous only → interior white (e.g. light building/fountain fills) is preserved.
- * Falls back to the raw image if the canvas read fails.
+ * Flood-fill the map's white surround to transparent from the border inward, so interior whites
+ * survive and the sepia panel shows behind the city. The raw image when the canvas read fails.
  */
 function knockOutWhiteBackground(img: HTMLImageElement): CanvasImageSource {
   const w = img.naturalWidth;

@@ -35,10 +35,8 @@ function firstToPost(s: GameState): City[] {
 }
 
 /**
- * Regenerate the charter market. A few docks with demand each host a random, distinct subset
- * of hull sizes (so you choose, but can't always get the size you want), hovering off the dock,
- * each at its fixed hire cost. Deterministic per time-bucket; the bucket is long
- * (NPC_OFFER_REFRESH_MS), so a contract lingers until hired or the market rotates.
+ * Regenerate the charter market: a few demand docks each offer a random subset of hull sizes at
+ * fixed hire costs. Deterministic per long time-bucket, so an offer lingers until hired or rotated.
  */
 export function refreshNpcOffers(s: GameState): void {
   if (!s.config.npc.enabled) {
@@ -93,11 +91,8 @@ export function refreshNpcOffers(s: GameState): void {
 }
 
 /**
- * Advance the simulation by `dtMs`. Pure and deterministic. The clock is clamped to
- * the shift duration, so a delivery only counts if it arrives on or before the
- * deadline — anything still in flight at the bell is lost. Crucially, this has no
- * concept of "a packing overlay is open": time always moves, which is the game's
- * central pressure.
+ * Advance the simulation by `dtMs`. The clock stops at the shift's end, so cargo still in flight at
+ * the bell is lost; it never pauses for the packing overlay, which is the game's pressure.
  */
 export function step(s: GameState, dtMs: number): void {
   if (s.outcome !== 'playing') return;
@@ -144,11 +139,8 @@ export function step(s: GameState, dtMs: number): void {
 }
 
 /**
- * Resolve every route stop reached since the last tick. A fast ship + large dt can pass
- * several stops at once, so we loop: at each stop, auto-unload the lots due there (credit
- * the payout, mark the request delivered, emit one deliver event), advancing a cursor that
- * never mutates the stop list (so the position calc keeps using the full polyline). When
- * the final stop is reached the ship idles there and the trip is cleared.
+ * Credit every stop reached since the last tick (a big dt can pass several), one deliver event per
+ * stop. The stop list is never trimmed, so the position along the full polyline stays right.
  */
 function advanceStops(s: GameState, ship: Airship, now: number): void {
   const route = ship.route;
