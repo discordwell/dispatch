@@ -410,7 +410,7 @@
     right: 6px;
     bottom: 6px;
     width: auto;
-    max-height: 46dvh;
+    max-height: min(46dvh, calc(100dvh - var(--map-bottom, 0px) - 12px));
     border-radius: 10px;
   }
   .panel-foot .btn,

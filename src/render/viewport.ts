@@ -7,15 +7,25 @@ export interface Transform {
   oy: number;
 }
 
-/** Widest upright screen laid out as a phone; the stylesheets' upright rules use the same breakpoint. */
+/** Widest upright screen whose hold screen lays out as a phone's (packing.css's upright rules match). */
 export const PHONE_MAX_W = 640;
-/** Tallest sideways screen laid out as a phone on its side; the stylesheets' landscape rules match it. */
+/** Tallest sideways screen whose hold screen lays out as a phone's (packing.css's landscape rules match). */
 export const SIDEWAYS_MAX_H = 500;
 
 export type Layout = 'desk' | 'upright' | 'sideways';
 
-/** Which of the three layouts a screen gets (the CSS media queries mirror this). */
+/**
+ * Where the map, HUD and boards go; main.ts publishes it as <html data-layout> for the stylesheets.
+ * Ruling 2026-11-29 (coordinator): a window too narrow to keep the desk board's column clear lays out
+ * like a phone of its orientation, as a board over most docks costs more than a smaller map.
+ */
 export function layoutFor(cssW: number, cssH: number): Layout {
+  if (cssH >= cssW) return deskKeepsColumn(cssW, cssH) ? 'desk' : 'upright';
+  return cssH <= SIDEWAYS_MAX_H || !deskKeepsColumn(cssW, cssH) ? 'sideways' : 'desk';
+}
+
+/** How the hold screen fits: by the screen's shape alone, as packing.css's media queries have it. */
+export function holdLayoutFor(cssW: number, cssH: number): Layout {
   if (cssW <= PHONE_MAX_W && cssH >= cssW) return 'upright';
   if (cssH <= SIDEWAYS_MAX_H && cssW > cssH) return 'sideways';
   return 'desk';
@@ -40,22 +50,28 @@ export interface HudBox {
 const DESK_PANEL_PX = 18 + 332 + 14;
 // A desk map gives up at most this much of its size to keep the board's column clear.
 const DESK_KEEP = 0.8;
+// The least an upright layout leaves under its map for the board's sheet (a heading, an order, the buttons).
+const SHEET_MIN_PX = 240;
+
+const deskFull = (cssW: number, cssH: number): MapFrame => ({ x: 46, y: 46, w: cssW - 92, h: cssH - 92, pinTop: false });
+const deskBeside = (cssW: number, cssH: number): MapFrame => ({ ...deskFull(cssW, cssH), w: cssW - 46 - DESK_PANEL_PX });
+
+function deskKeepsColumn(cssW: number, cssH: number): boolean {
+  return fitScale(deskBeside(cssW, cssH)) >= DESK_KEEP * fitScale(deskFull(cssW, cssH));
+}
 
 /**
- * Upright phone: the map spans the width under the HUD and the board opens below. Sideways: full height
- * beside the HUD's column. Desk: the board's column stays clear when the map keeps 4/5 of its size.
+ * Upright: the map spans the width under the HUD and the board opens below it. Sideways: full height
+ * beside the HUD's column, which the board opens in. Desk: beside the board's column.
  */
 export function mapFrame(cssW: number, cssH: number, hud: HudBox): MapFrame {
   switch (layoutFor(cssW, cssH)) {
     case 'upright':
-      return { x: 6, y: hud.bottom + 6, w: cssW - 12, h: cssH - hud.bottom - 12, pinTop: true };
+      return { x: 6, y: hud.bottom + 6, w: cssW - 12, h: cssH - hud.bottom - 18 - SHEET_MIN_PX, pinTop: true };
     case 'sideways':
       return { x: 6, y: 6, w: hud.left - 12, h: cssH - 12, pinTop: false };
-    case 'desk': {
-      const full = { x: 46, y: 46, w: cssW - 92, h: cssH - 92, pinTop: false };
-      const beside = { ...full, w: cssW - 46 - DESK_PANEL_PX };
-      return fitScale(beside) >= DESK_KEEP * fitScale(full) ? beside : full;
-    }
+    case 'desk':
+      return deskBeside(cssW, cssH);
   }
 }
 
@@ -82,7 +98,7 @@ const UPRIGHT_CHROME_PX = 380;
 const SIDEWAYS_CHROME_PX = 130;
 
 export function holdCellPx(viewW: number, viewH: number, holdW: number, holdH: number): number {
-  const layout = layoutFor(viewW, viewH);
+  const layout = holdLayoutFor(viewW, viewH);
   if (layout === 'desk') return CELL_PX;
   const fit =
     layout === 'upright'

@@ -29,6 +29,7 @@ const layout = (): void => {
   document.documentElement.style.setProperty('--hud-bottom', `${Math.round(hud.bottom)}px`);
   renderer.resize(hud);
   document.documentElement.style.setProperty('--map-cx', `${Math.round(renderer.mapCentreX())}px`);
+  document.documentElement.style.setProperty('--map-bottom', `${Math.round(renderer.mapBottom())}px`);
   ui.sync();
 };
 layout();

@@ -115,6 +115,12 @@ export class MapRenderer {
     return t.ox + (config.MAP_W * t.scale) / 2;
   }
 
+  /** Where the map's bottom edge is on screen (CSS px); an upright layout's board sheet stays below it. */
+  mapBottom(): number {
+    const t = computeTransform(this.frame);
+    return t.oy + config.MAP_H * t.scale;
+  }
+
   setSelection(sel: Pick | null): void {
     this.selected = sel;
   }
