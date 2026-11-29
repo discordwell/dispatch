@@ -348,7 +348,19 @@
     font-size: 0.75rem;
   }
   .ship-chip {
+    flex: none;
     min-height: 36px;
+    white-space: nowrap;
+  }
+  /* one sideways row of ships, however many, so the hold stays on screen */
+  .pack-head-left {
+    flex: 1;
+    min-width: 0;
+  }
+  .ship-select {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
   }
   .pack-main {
     flex-direction: column;
