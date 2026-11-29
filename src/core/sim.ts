@@ -2,7 +2,7 @@ import { config } from '../config';
 import { SHIP_CLASSES } from '../data/ships';
 import { polylinePosition, routePolyline, routeProgress } from './geometry';
 import { makeRng, pick, randInt, type Rng } from './rng';
-import type { Airship, GameState, NpcOffer } from './types';
+import type { Airship, City, GameState, NpcOffer } from './types';
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -18,6 +18,17 @@ function shuffled<T>(rng: Rng, arr: readonly T[]): T[] {
     a[j] = tmp;
   }
   return a;
+}
+
+/** The first few docks to receive orders, in posting order: where the market waits before any order is live. */
+function firstToPost(s: GameState): City[] {
+  const ids: string[] = [];
+  const upcoming = s.requests.filter((r) => r.status === 'scheduled').sort((a, b) => a.spawnAtMs - b.spawnAtMs);
+  for (const r of upcoming) {
+    if (!ids.includes(r.originId)) ids.push(r.originId);
+    if (ids.length === config.NPC_MARKET_DOCKS) break;
+  }
+  return ids.map((id) => s.cities.find((c) => c.id === id)).filter((c): c is City => Boolean(c));
 }
 
 /**
@@ -36,7 +47,7 @@ export function refreshNpcOffers(s: GameState): void {
   const withDemand = s.cities.filter((c) =>
     s.requests.some((r) => r.status === 'active' && r.originId === c.id),
   );
-  const pool = withDemand.length ? withDemand : s.cities;
+  const pool = withDemand.length ? withDemand : firstToPost(s);
   const classes = Object.values(SHIP_CLASSES);
   const d = s.config.npc.spawnDistance;
   const offers: NpcOffer[] = [];
