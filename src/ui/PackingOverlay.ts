@@ -534,6 +534,7 @@ export class PackingOverlay {
       if (k === 'r') this.rotateHeld();
       else if (k === 'f') this.flipHeld();
       else if (e.key === 'Escape') {
+        e.preventDefault(); // handled here: the map behind must not take it as well
         if (this.held) this.releaseHeld();
         else this.cb.onCancel(this.shipId);
       }
