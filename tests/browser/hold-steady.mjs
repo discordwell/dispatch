@@ -1,6 +1,5 @@
-// The hold stays put while it is packed: placing pieces (and the readout growing with them) never
-// moves the grid under the pointer, for an own ship and a hired one, nor does a ship landing mid-pack.
-// Run on a desk and on phones.
+// The hold stays put while it is packed: placing pieces never moves the grid under the pointer, for an
+// own ship and a hired one, nor does a ship landing mid-pack. Run on a desk and on phones.
 import { assert, dockPoint, openFirstLoad, placeOne, press, pressEl, startShift } from './lib.mjs';
 
 const gridBox = (page) =>

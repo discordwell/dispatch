@@ -1,6 +1,5 @@
-// A person's press on the ship card's Send to dock (held as long as a hand holds it), then on a dock,
-// sends the idle ship there; the banner asking for a dock hides no dock, plate or the mute button.
-// Run on a desk and on a phone.
+// A person's press on the ship card's Send to dock (held as a hand holds it), then on a dock, sends the
+// idle ship there; the banner asking for a dock hides no dock, plate or mute button. Desk and phone.
 import { assert, dockPoint, startShift } from './lib.mjs';
 
 /** Press and release at a point the way a hand does, a beat apart. */
