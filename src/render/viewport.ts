@@ -91,14 +91,17 @@ export function computeTransform(f: MapFrame): Transform {
 // A hold cell's side (CSS px): full size, shrunk on a short screen until the hold and its controls fit.
 const CELL_PX = 40;
 const MIN_CELL_PX = 28;
-// Height a desk's hold frame (94vh) spends on everything but the hold, ship chips wrapped to three rows.
+// Height a desk's hold frame (94vh) spends on everything but the hold: a row of ship chips, a hired hull's
+// three-line readout and, in a narrow window, a hint wrapped to three lines.
 const DESK_CHROME_PX = 260;
 // Height an upright phone's hold screen spends on everything but the hold (header, readout, manifest strip, buttons).
 const UPRIGHT_CHROME_PX = 380;
 // Height a sideways phone's hold screen spends on its header, readout and margins; the buttons sit beside the hold.
 const SIDEWAYS_CHROME_PX = 130;
+// A hired hull's readout adds Hire and Net, a third line under a sideways phone's hold.
+const SIDEWAYS_HIRED_PX = 17;
 
-export function holdCellPx(viewW: number, viewH: number, holdW: number, holdH: number): number {
+export function holdCellPx(viewW: number, viewH: number, holdW: number, holdH: number, hired = false): number {
   let fit: number;
   switch (holdLayoutFor(viewW, viewH)) {
     case 'desk':
@@ -108,7 +111,10 @@ export function holdCellPx(viewW: number, viewH: number, holdW: number, holdH: n
       fit = Math.min(Math.floor((viewH - UPRIGHT_CHROME_PX) / holdH), Math.floor((viewW - 48) / holdW));
       break;
     case 'sideways':
-      fit = Math.min(Math.floor((viewH - SIDEWAYS_CHROME_PX) / holdH), Math.floor((viewW * 0.4) / holdW));
+      fit = Math.min(
+        Math.floor((viewH - SIDEWAYS_CHROME_PX - (hired ? SIDEWAYS_HIRED_PX : 0)) / holdH),
+        Math.floor((viewW * 0.4) / holdW),
+      );
   }
   return Math.max(MIN_CELL_PX, Math.min(CELL_PX, fit));
 }

@@ -1,6 +1,6 @@
-// On a phone the whole hold screen fits (hold, every manifest price, Load & Dispatch) with one ship or
-// five, and a tapped load flies. Run with --mobile at the device's size and at 390x844.
-import { assert, cellPoint, openFirstLoad, press, pressEl, startShift } from './lib.mjs';
+// On a phone the whole hold screen fits (hold, every manifest price and readout figure, Load & Dispatch)
+// with one ship or five, own or hired, and a tapped load flies. Run with --mobile at the device's size and at 390x844.
+import { assert, cellPoint, dockPoint, openFirstLoad, placeOne, press, pressEl, startShift } from './lib.mjs';
 
 async function offscreen(page) {
   return page.evaluate(() => {
@@ -20,6 +20,7 @@ async function offscreen(page) {
       if (!inside(v)) out.push(`price ${v.textContent}`);
     }
     strip.scrollLeft = 0;
+    for (const f of document.querySelectorAll('.pack-readout span')) if (!inside(f)) out.push(f.textContent);
     return out;
   });
 }
@@ -38,6 +39,26 @@ export default async ({ page, url }) => {
       await press(page, box.x + box.width / 2, box.y + box.height / 2);
       const offBig = await offscreen(page);
       assert(offBig.length === 0, `shift 5 Leviathan hold, off screen: ${offBig.join(', ')}`);
+      for (let n = 0; n < 3; n++) await placeOne(page);
+      const offPacked = await offscreen(page);
+      assert(offPacked.length === 0, `shift 5 Leviathan hold, three pieces in, off screen: ${offPacked.join(', ')}`);
+      // a hired Leviathan, whose readout adds Hire and Net
+      await pressEl(page, '[data-act="cancel"]');
+      const offer = await page.evaluate(() => {
+        const d = window.__dispatch;
+        const pick = () => {
+          const s = d.store.getState();
+          return s.npcOffers.find((o) => o.shipClass === 'Leviathan' && s.requests.some((r) => r.status === 'active' && r.originId === o.nearCityId));
+        };
+        for (let i = 0; i < 400 && !pick(); i++) d.tick(500);
+        return pick();
+      });
+      const at = await dockPoint(page, offer.nearCityId);
+      await press(page, at.x, at.y);
+      await pressEl(page, `[data-hire="${offer.id}"]`);
+      for (let n = 0; n < 3; n++) await placeOne(page);
+      const offHired = await offscreen(page);
+      assert(offHired.length === 0, `shift 5 hired Leviathan, three pieces in, off screen: ${offHired.join(', ')}`);
     }
   }
   await pressEl(page, '.tray-piece');

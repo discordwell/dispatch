@@ -285,4 +285,14 @@ describe('holdCellPx', () => {
       }
     }
   });
+
+  // Regression: a hired Leviathan's readout (Hire, Net) ran onto a third line and under the frame's edge
+  // (measured at 667x375: 146 px of the height go to everything but the hold's rows).
+  it("fits a hired hull's longer readout on a phone on its side", () => {
+    for (const [vw, vh] of [[844, 390], [932, 430], [667, 375], [915, 412]] as const) {
+      expect(8 * holdCellPx(vw, vh, 6, 8, true), `${vw}x${vh}`).toBeLessThanOrEqual(vh - 146);
+      expect(holdCellPx(vw, vh, 6, 8, true)).toBeGreaterThanOrEqual(28);
+    }
+    expect(holdCellPx(844, 390, 6, 8)).toBe(32); // an own hull keeps its size
+  });
 });

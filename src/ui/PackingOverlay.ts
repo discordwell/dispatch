@@ -239,13 +239,18 @@ export class PackingOverlay {
     }
   }
 
+  /** A contract hull: the readout adds its fee and the net. */
+  private hired(): boolean {
+    return !this.owned && this.charterCost > 0;
+  }
+
   private colorOf(itemId: string): string {
     return this.destColor.get(this.destByItem.get(itemId) ?? '') ?? DEST_COLORS[0]!;
   }
 
   // ── setup / rendering ────────────────────────────────────────────────────────
   private buildGrid(): void {
-    this.cell = holdCellPx(window.innerWidth, window.innerHeight, this.w, this.h);
+    this.cell = holdCellPx(window.innerWidth, window.innerHeight, this.w, this.h, this.hired());
     this.gridEl.style.gridTemplateColumns = `repeat(${this.w}, ${this.cell}px)`;
     this.gridEl.style.gridAutoRows = `${this.cell}px`;
     this.cells.forEach((c) => c.remove());
@@ -318,16 +323,17 @@ export class PackingOverlay {
     const fill = fillRatio(this.w, this.h, occupied);
     const pay = computePayout({ loaded, fill });
     const drops = new Set([...this.placed.keys()].map((id) => this.destByItem.get(id))).size;
+    // Each figure keeps the width of its widest value, so the readout wraps the same from the first piece to the last.
+    const fig = (label: string, value: string, ch: number, cls = ''): string =>
+      `<span class="${cls}">${label} <b style="min-width:${ch}ch">${value}</b></span>`;
     let html =
-      `<span>Value <b>${formatMoney(loaded)}</b></span>` +
-      `<span>Fill <b>${Math.round(fill * 100)}%</b></span>` +
-      `<span>Drops <b>${drops}</b></span>` +
-      `<span>Payout <b>${formatMoney(pay.gross)}</b></span>`;
-    if (!this.owned && this.charterCost > 0) {
+      fig('Value', formatMoney(loaded), 7) +
+      fig('Fill', `${Math.round(fill * 100)}%`, 4) +
+      fig('Drops', `${drops}`, 2) +
+      fig('Payout', formatMoney(pay.gross), 7);
+    if (this.hired()) {
       const net = pay.gross - this.charterCost;
-      html +=
-        `<span class="hire">Hire <b>${formatMoney(-this.charterCost)}</b></span>` +
-        `<span class="net ${net < 0 ? 'bad' : ''}">Net <b>${formatMoney(net)}</b></span>`;
+      html += fig('Hire', formatMoney(-this.charterCost), 7, 'hire') + fig('Net', formatMoney(net), 7, `net ${net < 0 ? 'bad' : ''}`);
     }
     this.readoutEl.innerHTML = html;
     this.commitBtn.disabled = placements.length === 0;
