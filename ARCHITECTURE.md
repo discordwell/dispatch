@@ -171,8 +171,9 @@ right-click, pressing the manifest while carrying it, or the **Clear** button (e
   in), so a new record is judged against the *prior* best, not the one this shift just set. A
   first-ever finish shows no line (the §take above already is the new best). This closes the loop with
   the level-select grid (`TitleScreen`), which lists the same per-level bests.
-- **Multi-ship:** `PackingOverlay` shows ship-selector chips; switching cancels the current
-  reservation and re-reserves the chosen idle owned ship (`GameUI.switchShip`), re-keying the hold.
+- **Multi-ship:** `PackingOverlay` shows ship-selector chips (`actions.loadChoices`) in one row, kept
+  from opening while another owned ship could land, so a landing never moves the hold; switching cancels
+  the current reservation and re-reserves the chosen idle owned ship (`GameUI.switchShip`), re-keying the hold.
 - **Feedback channel:** `sim.step` appends transient `GameState.events` (`deliver`/`expire`);
   `GameUI.sync` drains them each frame into `render/effects.ts` (payout float-ups, delivery rings)
   and `audio.ts` SFX. City badges pulse when a request is about to expire. `events` is capped so

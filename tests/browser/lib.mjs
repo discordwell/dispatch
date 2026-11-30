@@ -92,3 +92,24 @@ export async function hiddenDocks(page) {
   }
   return out;
 }
+
+/** Takes up the first manifest piece and puts it on the first hold cell that takes it; false when none does. */
+export async function placeOne(page) {
+  const piece = await page.$('.tray-piece:not(.held)');
+  if (!piece) return false;
+  const b = await piece.boundingBox();
+  await press(page, b.x + b.width / 2, b.y + b.height / 2);
+  const spot = await page.evaluate(() => {
+    const ov = window.__dispatch.ui.overlay;
+    for (const c of document.querySelectorAll('.pcell')) {
+      const r = c.getBoundingClientRect();
+      ov.pointer = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const o = ov.heldOrigin();
+      if (o && ov.heldValidAt(o)) return ov.pointer;
+    }
+    return null;
+  });
+  if (!spot) return false;
+  await press(page, spot.x, spot.y);
+  return true;
+}

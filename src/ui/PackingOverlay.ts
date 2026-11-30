@@ -1,9 +1,9 @@
 import { boundingBox, gripCell, orientedCells } from '../core/polyomino';
 import { buildOccupancy, canPlace, cellAtPoint, fillRatio, idx, pieceAt } from '../core/packing';
 import { computePayout, loadedValue } from '../core/payout';
-import { activeRequestsAt } from '../state/actions';
+import { activeRequestsAt, loadChoices } from '../state/actions';
 import { liveryOf } from '../render/livery';
-import type { Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
+import type { Airship, Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
 import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
 import { holdCellPx } from '../render/viewport';
@@ -214,27 +214,29 @@ export class PackingOverlay {
   }
 
   /**
-   * Chips to switch which idle owned ship loads here (hidden with one choice), rebuilt from syncClock
-   * when the eligible set changes, so a ship that lands mid-pack joins them.
+   * Chips to switch which idle owned ship loads here (none with one choice), rebuilt from syncClock
+   * when the choices change, so a ship that lands mid-pack joins them.
    */
   private renderShipSelect(s: GameState, activeId: string): void {
-    const eligible = s.ships.filter((sh) => (sh.owned && sh.status === 'idle') || sh.id === activeId);
-    const sig = `${activeId}|${eligible.map((sh) => sh.id).join(',')}`;
+    const { ships, more } = loadChoices(s, activeId);
+    const sig = `${activeId}|${more}|${ships.map((sh) => sh.id).join(',')}`;
     if (sig === this.shipSig) return;
     this.shipSig = sig;
-    if (eligible.length <= 1) {
-      this.shipSelectEl.innerHTML = '';
-      return;
+    const chip = (sh: Airship, attrs: string): string => {
+      // Where it waits tells same-class hulls apart, and which must fly in before it loads.
+      const where = !sh.owned ? `§${sh.charterCost}` : sh.locationId === this.dockId ? 'here' : this.nameOf(sh.locationId ?? '');
+      const swatch = `<i class="livery" style="background:${liveryOf(s, sh)}"></i>`;
+      return `<button ${attrs}>${swatch}${sh.shipClass} <span>${sh.holdW}×${sh.holdH} · ${where}</span></button>`;
+    };
+    if (ships.length > 1) {
+      this.shipSelectEl.innerHTML = ships
+        .map((sh) => chip(sh, `class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}"`))
+        .join('');
+    } else {
+      // An unseen chip holds the row's place while a ship may still land, so its chips never push the hold down.
+      const own = ships[0];
+      this.shipSelectEl.innerHTML = more && own ? chip(own, 'class="ship-chip spacer" tabindex="-1" aria-hidden="true"') : '';
     }
-    this.shipSelectEl.innerHTML = eligible
-      .map((sh) => {
-        // Where it waits tells same-class hulls apart, and which must fly in before it loads.
-        const where = !sh.owned ? `§${sh.charterCost}` : sh.locationId === this.dockId ? 'here' : this.nameOf(sh.locationId ?? '');
-        const tag = `${sh.holdW}×${sh.holdH} · ${where}`;
-        const swatch = `<i class="livery" style="background:${liveryOf(s, sh)}"></i>`;
-        return `<button class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}">${swatch}${sh.shipClass} <span>${tag}</span></button>`;
-      })
-      .join('');
   }
 
   private colorOf(itemId: string): string {
@@ -524,6 +526,18 @@ export class PackingOverlay {
       else if (act === 'cancel') this.cb.onCancel(this.shipId);
       else if (act === 'commit') this.commit();
     });
+
+    // A mouse wheel runs the ship row sideways, as a trackpad or a finger does.
+    this.shipSelectEl.addEventListener(
+      'wheel',
+      (e) => {
+        const row = this.shipSelectEl;
+        if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+        row.scrollLeft += e.deltaY;
+        e.preventDefault();
+      },
+      { passive: false },
+    );
 
     window.addEventListener('resize', () => {
       if (this.open_) this.anchor();

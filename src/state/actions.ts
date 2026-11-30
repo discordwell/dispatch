@@ -43,6 +43,16 @@ export function upcomingRequestsAt(s: GameState, cityId: string, n: number): Del
 export function idleShips(s: GameState): Airship[] {
   return s.ships.filter((sh) => sh.status === 'idle');
 }
+/**
+ * The ships a load in progress may switch to (idle owned ships and the one loading), and whether another
+ * owned ship could land and join them before it leaves.
+ */
+export function loadChoices(s: GameState, loadingId: string): { ships: Airship[]; more: boolean } {
+  return {
+    ships: s.ships.filter((sh) => (sh.owned && sh.status === 'idle') || sh.id === loadingId),
+    more: s.ships.some((sh) => sh.owned && sh.id !== loadingId),
+  };
+}
 export function npcOffersAt(s: GameState, cityId: string): NpcOffer[] {
   return s.npcOffers.filter((o) => o.nearCityId === cityId);
 }

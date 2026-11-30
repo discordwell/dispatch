@@ -1,6 +1,7 @@
 // The hold stays put while it is packed: placing pieces (and the readout growing with them) never
-// moves the grid under the pointer, for an own ship and a hired one. Run on a desk and on phones.
-import { assert, dockPoint, press, pressEl, startShift } from './lib.mjs';
+// moves the grid under the pointer, for an own ship and a hired one, nor does a ship landing mid-pack.
+// Run on a desk and on phones.
+import { assert, dockPoint, openFirstLoad, placeOne, press, pressEl, startShift } from './lib.mjs';
 
 const gridBox = (page) =>
   page.evaluate(() => {
@@ -11,22 +12,7 @@ const gridBox = (page) =>
 /** Places every manifest piece that fits, each at the first cell the hold accepts it on. */
 async function packAll(page, start) {
   for (let n = 0; n < 8; n++) {
-    const piece = await page.$('.tray-piece:not(.held)');
-    if (!piece) return;
-    const b = await piece.boundingBox();
-    await press(page, b.x + b.width / 2, b.y + b.height / 2);
-    const spot = await page.evaluate(() => {
-      const ov = window.__dispatch.ui.overlay;
-      for (const c of document.querySelectorAll('.pcell')) {
-        const r = c.getBoundingClientRect();
-        ov.pointer = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-        const o = ov.heldOrigin();
-        if (o && ov.heldValidAt(o)) return ov.pointer;
-      }
-      return null;
-    });
-    if (!spot) return;
-    await press(page, spot.x, spot.y);
+    if (!(await placeOne(page))) return;
     const now = await gridBox(page);
     assert(now === start, `the hold moved from ${start} to ${now} after placing piece ${n + 1}`);
   }
@@ -44,4 +30,28 @@ export default async ({ page, url }) => {
     await packAll(page, await gridBox(page));
     await pressEl(page, '[data-act="cancel"]');
   }
+
+  // Shift 2 has two ships: send one away, pack with the other, and let the first land meanwhile.
+  await startShift(page, url, 2);
+  const away = await page.evaluate(() => {
+    const { ui, store } = window.__dispatch;
+    const id = store.getState().ships.find((x) => x.owned && x.status === 'idle').id;
+    ui.selection = { type: 'ship', id };
+    ui.sync();
+    return id;
+  });
+  await pressEl(page, '[data-send]');
+  const plaza = await dockPoint(page, 'clocktower-plaza');
+  await press(page, plaza.x, plaza.y);
+  await openFirstLoad(page);
+  const start = await gridBox(page);
+  const landed = await page.evaluate((id) => {
+    const d = window.__dispatch;
+    const status = () => d.store.getState().ships.find((x) => x.id === id).status;
+    for (let i = 0; i < 240 && status() !== 'idle'; i++) d.tick(500);
+    return status() === 'idle';
+  }, away);
+  assert(landed && (await page.$$('.ship-chip[data-ship]')).length === 2, 'the other ship should land and join the choices');
+  const now = await gridBox(page);
+  assert(now === start, `the hold moved from ${start} to ${now} when another ship landed`);
 };
