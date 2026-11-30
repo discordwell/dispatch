@@ -22,7 +22,8 @@ const renderer = new MapRenderer(canvas);
 const ui = new GameUI(app, canvas, store, renderer);
 
 const layout = (): void => {
-  // the stylesheets key every layout rule on this, so it is set before anything is measured
+  // the map, HUD and board styles key on this (the hold screen keys on the screen's shape),
+  // so it is set before anything is measured
   document.documentElement.dataset.layout = layoutFor(window.innerWidth, window.innerHeight);
   const hud = ui.hudBox();
   // a sideways board opens just under the HUD
