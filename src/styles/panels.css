@@ -21,6 +21,8 @@
 
 .panel-head {
   display: flex;
+  flex-wrap: wrap; /* in a narrow column the label goes under the name, whole */
+  column-gap: 10px;
   align-items: baseline;
   justify-content: space-between;
   padding: 12px 16px 10px;
@@ -44,6 +46,7 @@
   vertical-align: 0.05em;
 }
 .panel-sub {
+  white-space: nowrap;
   font-size: 0.62rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
