@@ -236,8 +236,8 @@ export class PackingOverlay {
       if (this.open_) this.revealActiveChip();
     } else {
       // An unseen chip holds the row's place while a ship may still land, so its chips never push the hold down.
-      const own = ships[0];
-      this.shipSelectEl.innerHTML = more && own ? chip(own, 'class="ship-chip spacer" tabindex="-1" aria-hidden="true"') : '';
+      const loading = ships[0];
+      this.shipSelectEl.innerHTML = more && loading ? chip(loading, 'class="ship-chip spacer" tabindex="-1" aria-hidden="true"') : '';
     }
   }
 
