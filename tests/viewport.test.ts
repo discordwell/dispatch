@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeTransform, holdCellPx, layoutFor, mapFrame, worldToScreen, screenToWorld, shipAnchor, type MapFrame } from '../src/render/viewport';
+import { computeTransform, holdCellPx, holdLayoutFor, layoutFor, mapFrame, worldToScreen, screenToWorld, shipAnchor, type MapFrame } from '../src/render/viewport';
 
 /** A frame `m` in from every edge of a w×h canvas, map centred: the desk's frame with m = 46. */
 const box = (w: number, h: number, m = 46): MapFrame => ({ x: m, y: m, w: w - 2 * m, h: h - 2 * m, pinTop: false });
@@ -204,8 +204,25 @@ describe('mapFrame', () => {
     }
   });
 
-  it('centres a narrow desk window with the desk margin, as before', () => {
-    expect(computeTransform(mapFrame(1024, 768, { left: 0, bottom: 80 }))).toEqual(computeTransform(box(1024, 768)));
+  // Regression: a tablet held upright got the desk layout, and an open board covered 5 of its 12 docks.
+  it('leaves room for the board sheet under the map of a tablet held upright', () => {
+    for (const [w, h] of [[768, 1024], [834, 1194], [1024, 1366], [700, 760]] as const) {
+      const hud = { left: 6, bottom: 62 };
+      const t = computeTransform(mapFrame(w, h, hud));
+      expect(h - (t.oy + config.MAP_H * t.scale), `${w}x${h}`).toBeGreaterThanOrEqual(240);
+      expect(t.oy).toBeGreaterThan(hud.bottom);
+    }
+  });
+
+  // Regression: a 620x560 window got the desk layout, and an open board covered 7 of its 12 docks.
+  it('puts the board column beside a full-height map in a window too narrow for the desk column', () => {
+    for (const [w, h] of [[620, 560], [700, 520], [800, 600], [1024, 768]] as const) {
+      const side = Math.min(360, Math.max(250, 0.4 * w)); // --side-w in hud.css
+      const hud = { left: w - 6 - side, bottom: 70 };
+      const t = computeTransform(mapFrame(w, h, hud));
+      expect(t.ox + config.MAP_W * t.scale, `${w}x${h}`).toBeLessThanOrEqual(hud.left - 6);
+      expect(config.MAP_W * t.scale).toBeGreaterThan(0.95 * (hud.left - 12)); // the whole width left of it
+    }
   });
 
   // Regression: a phone on its side got the desk frame, a 298 px tall map under the HUD and the board.
@@ -228,8 +245,21 @@ describe('layoutFor', () => {
     expect(layoutFor(844, 390)).toBe('sideways');
     expect(layoutFor(667, 375)).toBe('sideways');
     expect(layoutFor(1440, 900)).toBe('desk');
-    expect(layoutFor(1024, 768)).toBe('desk');
-    expect(layoutFor(620, 560)).toBe('desk'); // short and wide but taller than a phone on its side
+    expect(layoutFor(1366, 768)).toBe('desk');
+  });
+
+  it('lays a window too narrow for the desk board column out like a phone of its shape', () => {
+    expect(layoutFor(620, 560)).toBe('sideways');
+    expect(layoutFor(1024, 768)).toBe('sideways');
+    expect(layoutFor(768, 1024)).toBe('upright');
+    expect(layoutFor(1180, 820)).toBe('desk'); // keeps the column at four fifths of the map's size
+  });
+
+  it("keeps the hold screen's layout to the screen's shape", () => {
+    expect(holdLayoutFor(390, 844)).toBe('upright');
+    expect(holdLayoutFor(844, 390)).toBe('sideways');
+    expect(holdLayoutFor(620, 560)).toBe('desk');
+    expect(holdLayoutFor(768, 1024)).toBe('desk');
   });
 });
 
@@ -237,6 +267,13 @@ describe('holdCellPx', () => {
   const hulls = [[4, 4], [5, 6], [6, 8]] as const;
   it('keeps desk cells at full size', () => {
     for (const [w, h] of hulls) expect(holdCellPx(1440, 900, w, h)).toBe(40);
+    for (const [w, h] of hulls) expect(holdCellPx(1366, 768, w, h)).toBe(40);
+  });
+
+  // Regression: in a 620x560 window the Leviathan's hold ran 56 px past its frame (measured: 270 px left for 8 rows).
+  it('shrinks desk cells until the tallest hold fits a short window', () => {
+    expect(8 * holdCellPx(620, 560, 6, 8)).toBeLessThanOrEqual(270);
+    expect(holdCellPx(620, 560, 6, 8)).toBeGreaterThanOrEqual(28);
   });
 
   it("fits every hull on a phone on its side, cells still a finger's size", () => {
@@ -247,5 +284,15 @@ describe('holdCellPx', () => {
         expect(h * cell + 130).toBeLessThanOrEqual(vh);
       }
     }
+  });
+
+  // Regression: a hired Leviathan's readout (Hire, Net) ran onto a third line and under the frame's edge
+  // (measured at 667x375: 146 px of the height go to everything but the hold's rows).
+  it("fits a hired hull's longer readout on a phone on its side", () => {
+    for (const [vw, vh] of [[844, 390], [932, 430], [667, 375], [915, 412]] as const) {
+      expect(8 * holdCellPx(vw, vh, 6, 8, true), `${vw}x${vh}`).toBeLessThanOrEqual(vh - 146);
+      expect(holdCellPx(vw, vh, 6, 8, true)).toBeGreaterThanOrEqual(28);
+    }
+    expect(holdCellPx(844, 390, 6, 8)).toBe(32); // an own hull keeps its size
   });
 });

@@ -45,7 +45,7 @@ parameterized by `LevelConfig`, so "5 levels" is genuinely just data.
 | `src/engine/loop.ts` | rAF driver + pure `planTicks` fixed-timestep accumulator | ◐ |
 | `src/render/MapRenderer.ts` | Canvas: city-map raster (+white knockout), the legs left of each route, docks, airships | – |
 | `src/render/paint.ts` | procedural brass/parchment/glow draw helpers | – |
-| `src/render/viewport.ts` | world↔screen transform; `layoutFor` (desk, upright phone, phone on its side; the CSS media queries mirror it) and `mapFrame` (upright: the map spans the width under the HUD; sideways: full height beside the HUD's column); hold cell size per layout; where a docked ship hovers (rows of three, no two hulls touching) | ✓ |
+| `src/render/viewport.ts` | world↔screen transform; `layoutFor` (desk; upright or sideways for a phone, or for any window too narrow to keep the desk board's column clear), which `main.ts` sets as `<html data-layout>` for the stylesheets, and `mapFrame` (upright: the map spans the width under the HUD, room left for the board's sheet; sideways: full height beside the HUD's column); `holdLayoutFor` and the hold cell size, by the screen's shape as `packing.css`'s media queries have it; where a docked ship hovers (rows of three, no two hulls touching) | ✓ |
 | `src/render/plates.ts` | where each dock's nameplate goes: centred under its dock, inside the frame, clear of other plates and docks | ✓ |
 | `src/render/livery.ts` | each airship's colour, worn on its tail fin and its route | ✓ |
 | `src/render/hitTest.ts` | what a press on the map means: a drawn ship (topmost wins), then a dock's nameplate, then the nearest within a finger's reach | – |
@@ -171,8 +171,9 @@ right-click, pressing the manifest while carrying it, or the **Clear** button (e
   in), so a new record is judged against the *prior* best, not the one this shift just set. A
   first-ever finish shows no line (the §take above already is the new best). This closes the loop with
   the level-select grid (`TitleScreen`), which lists the same per-level bests.
-- **Multi-ship:** `PackingOverlay` shows ship-selector chips; switching cancels the current
-  reservation and re-reserves the chosen idle owned ship (`GameUI.switchShip`), re-keying the hold.
+- **Multi-ship:** `PackingOverlay` shows ship-selector chips (`actions.loadChoices`) in one row, kept
+  from opening while another owned ship could land, so a landing never moves the hold; switching cancels
+  the current reservation and re-reserves the chosen idle owned ship (`GameUI.switchShip`), re-keying the hold.
 - **Feedback channel:** `sim.step` appends transient `GameState.events` (`deliver`/`expire`);
   `GameUI.sync` drains them each frame into `render/effects.ts` (payout float-ups, delivery rings)
   and `audio.ts` SFX. City badges pulse when a request is about to expire. `events` is capped so

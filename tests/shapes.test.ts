@@ -164,10 +164,7 @@ describe('getShapesForTiers', () => {
 });
 
 describe('cargo fits the fleet', () => {
-  // Every order's cargo must be loadable onto *some* hull, or it's dead weight: autoPack
-  // silently skips a piece no hold can fit, so the order can never be fully loaded and its
-  // value just evaporates. These guards live across the shapes↔ships boundary (neither side
-  // tested it before) — what makes the new Drive Shaft's "needs a big hull" wrinkle safe.
+  // A shape no hull can fit is dead weight: autoPack skips it and its order's value evaporates.
   const HULLS = Object.values(SHIP_CLASSES);
 
   it('every cargo shape fits in at least one ship hull', () => {
@@ -179,9 +176,7 @@ describe('cargo fits the fleet', () => {
   });
 
   it('only the Drive Shaft (I-pentomino) needs a hull bigger than the Scout', () => {
-    // Pins the design claim in shapes.ts: the 1×5 I-pentomino is the lone piece a 4×4 Scout
-    // can't carry. If a future shape quietly becomes Scout-incompatible — or the Drive Shaft
-    // quietly starts fitting — this trips, keeping the "big cargo wants a big hull" note honest.
+    // Pins shapes.ts's claim that the 1×5 Drive Shaft is the only piece a 4×4 Scout cannot carry.
     const scout = getShipClass('Scout');
     const tooBig = SHAPES.filter((s) => !fitsInHull(s.cells, scout.holdW, scout.holdH)).map((s) => s.id);
     expect(tooBig).toEqual(['drive-shaft']);

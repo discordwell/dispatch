@@ -83,11 +83,15 @@ export class GameUI {
     root.appendChild(banner);
     this.reposBanner = banner;
 
+    // Esc backs out one step: a Send-to-dock pick, else the open board or ship card.
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.reposExpecting) {
-        this.clearRepos();
-        this.sync();
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (this.reposExpecting) this.clearRepos();
+      else if (this.selection) {
+        this.selection = null;
+        this.renderer.setSelection(null);
+      } else return;
+      this.sync();
     });
 
     canvas.addEventListener('click', (e) => this.onCanvasClick(e));

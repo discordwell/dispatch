@@ -1,9 +1,9 @@
 import { boundingBox, gripCell, orientedCells } from '../core/polyomino';
 import { buildOccupancy, canPlace, cellAtPoint, fillRatio, idx, pieceAt } from '../core/packing';
 import { computePayout, loadedValue } from '../core/payout';
-import { activeRequestsAt } from '../state/actions';
+import { activeRequestsAt, loadChoices } from '../state/actions';
 import { liveryOf } from '../render/livery';
-import type { Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
+import type { Airship, Cell, GameState, Placement, PolyominoItem, Rotation } from '../core/types';
 import { sfx } from '../audio';
 import { formatClock, formatMoney } from './format';
 import { holdCellPx } from '../render/viewport';
@@ -29,11 +29,8 @@ export interface PackingCallbacks {
 }
 
 /**
- * The cargo puzzle, now dock-scoped: the tray holds the items of EVERY active order at the
- * dock, grouped and colored by destination. Pack any subset across orders into one hold;
- * the ship then milk-runs to each destination, auto-unloading as it goes. Drag a manifest
- * piece onto the hold, or click/tap it and then a cell; R/F or the buttons rotate/flip; press a
- * placed piece to lift it. The sim keeps running underneath — the live clock makes dawdling cost you.
+ * The cargo puzzle: every active order's pieces at the dock, coloured by destination, go into one
+ * hold. A piece drags, or is clicked or tapped and then a cell; the sim keeps running underneath.
  */
 export class PackingOverlay {
   readonly el: HTMLElement;
@@ -152,6 +149,8 @@ export class PackingOverlay {
     this.renderAll();
     this.open_ = true;
     this.el.classList.add('show');
+    this.anchor();
+    this.revealActiveChip();
   }
 
   close(): void {
@@ -159,6 +158,17 @@ export class PackingOverlay {
     this.held = null;
     this.el.classList.remove('show');
     this.ghostEl.classList.remove('show');
+  }
+
+  /** Keeps the frame's top where centring put it, so a readout or manifest changing height never moves the hold. */
+  private anchor(): void {
+    this.el.classList.remove('anchored');
+    this.frame.style.marginTop = '';
+    this.frame.style.maxHeight = '';
+    const top = this.frame.getBoundingClientRect().top;
+    this.el.classList.add('anchored');
+    this.frame.style.marginTop = `${top}px`;
+    this.frame.style.maxHeight = `${window.innerHeight - top - 6}px`;
   }
 
   /** Derive the tray from every active order at the dock, colored by destination. */
@@ -205,28 +215,40 @@ export class PackingOverlay {
   }
 
   /**
-   * Chips to switch which idle owned ship loads at this dock (hidden if only one option).
-   * Re-rendered live from syncClock — a ship that lands mid-pack becomes switchable — but
-   * only when the eligible set actually changes (signature-gated, like the tray).
+   * Chips to switch which idle owned ship loads here (none with one choice), rebuilt from syncClock
+   * when the choices change, so a ship that lands mid-pack joins them.
    */
   private renderShipSelect(s: GameState, activeId: string): void {
-    const eligible = s.ships.filter((sh) => (sh.owned && sh.status === 'idle') || sh.id === activeId);
-    const sig = `${activeId}|${eligible.map((sh) => sh.id).join(',')}`;
+    const { ships, more } = loadChoices(s, activeId);
+    const sig = `${activeId}|${more}|${ships.map((sh) => sh.id).join(',')}`;
     if (sig === this.shipSig) return;
     this.shipSig = sig;
-    if (eligible.length <= 1) {
-      this.shipSelectEl.innerHTML = '';
-      return;
+    const chip = (sh: Airship, attrs: string): string => {
+      // Where it waits tells same-class hulls apart, and which must fly in before it loads.
+      const where = !sh.owned ? `§${sh.charterCost}` : sh.locationId === this.dockId ? 'here' : this.nameOf(sh.locationId ?? '');
+      const swatch = `<i class="livery" style="background:${liveryOf(s, sh)}"></i>`;
+      return `<button ${attrs}>${swatch}${sh.shipClass} <span>${sh.holdW}×${sh.holdH} · ${where}</span></button>`;
+    };
+    if (ships.length > 1) {
+      this.shipSelectEl.innerHTML = ships
+        .map((sh) => chip(sh, `class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}"`))
+        .join('');
+      if (this.open_) this.revealActiveChip();
+    } else {
+      // An unseen chip holds the row's place while a ship may still land, so its chips never push the hold down.
+      const loading = ships[0];
+      this.shipSelectEl.innerHTML = more && loading ? chip(loading, 'class="ship-chip spacer" tabindex="-1" aria-hidden="true"') : '';
     }
-    this.shipSelectEl.innerHTML = eligible
-      .map((sh) => {
-        // Where it waits tells same-class hulls apart, and which must fly in before it loads.
-        const where = !sh.owned ? `§${sh.charterCost}` : sh.locationId === this.dockId ? 'here' : this.nameOf(sh.locationId ?? '');
-        const tag = `${sh.holdW}×${sh.holdH} · ${where}`;
-        const swatch = `<i class="livery" style="background:${liveryOf(s, sh)}"></i>`;
-        return `<button class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}">${swatch}${sh.shipClass} <span>${tag}</span></button>`;
-      })
-      .join('');
+  }
+
+  /** The row scrolls sideways: keep the loading ship's chip in it, to tell it from a hull of the same class. */
+  private revealActiveChip(): void {
+    this.shipSelectEl.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /** A contract hull: the readout adds its fee and the net. */
+  private hired(): boolean {
+    return !this.owned && this.charterCost > 0;
   }
 
   private colorOf(itemId: string): string {
@@ -235,7 +257,7 @@ export class PackingOverlay {
 
   // ── setup / rendering ────────────────────────────────────────────────────────
   private buildGrid(): void {
-    this.cell = holdCellPx(window.innerWidth, window.innerHeight, this.w, this.h);
+    this.cell = holdCellPx(window.innerWidth, window.innerHeight, this.w, this.h, this.hired());
     this.gridEl.style.gridTemplateColumns = `repeat(${this.w}, ${this.cell}px)`;
     this.gridEl.style.gridAutoRows = `${this.cell}px`;
     this.cells.forEach((c) => c.remove());
@@ -308,16 +330,17 @@ export class PackingOverlay {
     const fill = fillRatio(this.w, this.h, occupied);
     const pay = computePayout({ loaded, fill });
     const drops = new Set([...this.placed.keys()].map((id) => this.destByItem.get(id))).size;
+    // Each figure keeps the width of its widest value, so the readout wraps the same from the first piece to the last.
+    const fig = (label: string, value: string, ch: number, cls = ''): string =>
+      `<span class="${cls}">${label} <b style="min-width:${ch}ch">${value}</b></span>`;
     let html =
-      `<span>Value <b>${formatMoney(loaded)}</b></span>` +
-      `<span>Fill <b>${Math.round(fill * 100)}%</b></span>` +
-      `<span>Drops <b>${drops}</b></span>` +
-      `<span>Payout <b>${formatMoney(pay.gross)}</b></span>`;
-    if (!this.owned && this.charterCost > 0) {
+      fig('Value', formatMoney(loaded), 7) +
+      fig('Fill', `${Math.round(fill * 100)}%`, 4) +
+      fig('Drops', `${drops}`, 2) +
+      fig('Payout', formatMoney(pay.gross), 7);
+    if (this.hired()) {
       const net = pay.gross - this.charterCost;
-      html +=
-        `<span class="hire">Hire <b>${formatMoney(-this.charterCost)}</b></span>` +
-        `<span class="net ${net < 0 ? 'bad' : ''}">Net <b>${formatMoney(net)}</b></span>`;
+      html += fig('Hire', formatMoney(-this.charterCost), 7, 'hire') + fig('Net', formatMoney(net), 7, `net ${net < 0 ? 'bad' : ''}`);
     }
     this.readoutEl.innerHTML = html;
     this.commitBtn.disabled = placements.length === 0;
@@ -493,9 +516,7 @@ export class PackingOverlay {
       if (owner) this.removePlaced(owner);
     });
 
-    // The ✕ badge on a placed piece removes it. It lives inside the pointer-events:none
-    // pieces layer but re-enables clicks on itself; stop the event so the grid doesn't also
-    // treat it as a lift-click on the same piece.
+    // A placed piece's ✕ removes it; the click stops here so the grid does not also lift the piece.
     this.piecesLayer.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-remove]');
       if (!btn) return;
@@ -519,12 +540,28 @@ export class PackingOverlay {
       else if (act === 'commit') this.commit();
     });
 
+    // A mouse wheel runs the ship row sideways, as a trackpad or a finger does.
+    this.shipSelectEl.addEventListener(
+      'wheel',
+      (e) => {
+        const row = this.shipSelectEl;
+        if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+        row.scrollLeft += e.deltaY;
+        e.preventDefault();
+      },
+      { passive: false },
+    );
+
+    window.addEventListener('resize', () => {
+      if (this.open_) this.anchor();
+    });
     document.addEventListener('keydown', (e) => {
       if (!this.open_) return;
       const k = e.key.toLowerCase();
       if (k === 'r') this.rotateHeld();
       else if (k === 'f') this.flipHeld();
       else if (e.key === 'Escape') {
+        e.preventDefault(); // handled here: the map behind must not take it as well
         if (this.held) this.releaseHeld();
         else this.cb.onCancel(this.shipId);
       }

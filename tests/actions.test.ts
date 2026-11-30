@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { autoAssign, beginLoad, commitLoad, bookNpc, inviteDocks, reposition, splitNet } from '../src/state/actions';
+import { autoAssign, beginLoad, commitLoad, bookNpc, inviteDocks, loadChoices, reposition, splitNet } from '../src/state/actions';
 import { createGameState } from '../src/core/setup';
 import { step } from '../src/core/sim';
 import type {
@@ -312,5 +312,33 @@ describe('inviteDocks', () => {
     expect(autoAssign(s, first.id, s.ships[0]!.id)).toBe(true);
     for (let i = 0; i < 40; i++) step(s, 500); // more orders arrive; the shift is under way
     expect(inviteDocks(s).size).toBe(0);
+  });
+});
+
+describe('loadChoices', () => {
+  const ids = (ships: Airship[]): string[] => ships.map((sh) => sh.id);
+
+  // Regression: the hold screen added the ship row when a second ship landed mid-pack, pushing the hold 17-32 px down.
+  it('tells a load from its start that a ship still flying may join its choices', () => {
+    const loading = { ...haulerAt('d', 0, 0), id: 'L' };
+    const away = { ...haulerAt('a', 100, 0), id: 'F' };
+    const s = baseState({ ships: [loading, away] });
+    expect(beginLoad(s, 'd', 'L')).toBe(true);
+    expect(reposition(s, 'F', 'd')).toBe(true);
+    expect(loadChoices(s, 'L')).toEqual({ ships: [loading], more: true });
+    step(s, 60_000);
+    expect(away.status).toBe('idle');
+    expect(ids(loadChoices(s, 'L').ships)).toEqual(['L', 'F']);
+  });
+
+  it('expects no other ship for a fleet of one, and offers the fleet to a charter', () => {
+    const own = haulerAt('d', 0, 0);
+    const s = baseState({ ships: [own] });
+    expect(beginLoad(s, 'd', 's1')).toBe(true);
+    expect(loadChoices(s, 's1')).toEqual({ ships: [own], more: false });
+    s.ships.push({ ...haulerAt('d', 0, 0), id: 'npc', owned: false, charterCost: 650, status: 'loading' });
+    own.status = 'idle';
+    expect(ids(loadChoices(s, 'npc').ships)).toEqual(['s1', 'npc']);
+    expect(loadChoices(s, 'npc').more).toBe(true);
   });
 });

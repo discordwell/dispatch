@@ -43,6 +43,16 @@ export function upcomingRequestsAt(s: GameState, cityId: string, n: number): Del
 export function idleShips(s: GameState): Airship[] {
   return s.ships.filter((sh) => sh.status === 'idle');
 }
+/**
+ * The ships a load in progress may switch to (idle owned ships and the one loading), and whether another
+ * owned ship could land and join them before it leaves.
+ */
+export function loadChoices(s: GameState, loadingId: string): { ships: Airship[]; more: boolean } {
+  return {
+    ships: s.ships.filter((sh) => (sh.owned && sh.status === 'idle') || sh.id === loadingId),
+    more: s.ships.some((sh) => sh.owned && sh.id !== loadingId),
+  };
+}
 export function npcOffersAt(s: GameState, cityId: string): NpcOffer[] {
   return s.npcOffers.filter((o) => o.nearCityId === cityId);
 }
@@ -54,9 +64,8 @@ export function inviteDocks(s: GameState): Set<string> {
 
 // ── intents ─────────────────────────────────────────────────────────────────
 /**
- * Reserve a ship to load a dock. Loading is dock-scoped, not request-scoped: the player
- * can pack any subset of the dock's active orders into the one hold. Requests are NOT
- * frozen (the sim never pauses), so commitLoad re-validates against still-active orders.
+ * Reserve a ship to load any subset of a dock's active orders. Orders are not frozen (the sim
+ * never pauses), so commitLoad checks them again.
  */
 export function beginLoad(s: GameState, dockId: string, shipId: string): boolean {
   const ship = findShip(s, shipId);
@@ -78,9 +87,8 @@ export function cancelLoad(s: GameState, shipId: string): void {
 }
 
 /**
- * Send an idle owned ship empty to a dock (pre-positioning — handy now that ships cruise slowly).
- * It flies cargo-less and idles on arrival; `sim.advanceStops` handles the no-hold route. Returns
- * false if the ship isn't an idle owned ship, the dock is unknown, or it's already there.
+ * Send an idle owned ship empty to a dock, where it idles. False when the ship is not idle and
+ * owned, the dock is unknown, or the ship is already there.
  */
 export function reposition(s: GameState, shipId: string, dockId: string): boolean {
   const ship = findShip(s, shipId);
@@ -105,10 +113,8 @@ export function reposition(s: GameState, shipId: string, dockId: string): boolea
 }
 
 /**
- * Finalize a load and dispatch the ship on a multi-stop milk-run. `placements` may mix
- * items from several of the dock's active orders; each contributing order becomes a lot,
- * auto-unloaded (and paid) when the ship reaches its destination. Returns false if the
- * pack is empty/invalid or references items not on offer at this dock.
+ * Dispatch a packed hold on a milk-run: each order with pieces aboard becomes a lot, paid at its
+ * destination. False when the pack is empty, invalid, or holds items not on offer at this dock.
  */
 export function commitLoad(s: GameState, shipId: string, placements: Placement[]): boolean {
   const ship = findShip(s, shipId);
@@ -118,18 +124,16 @@ export function commitLoad(s: GameState, shipId: string, placements: Placement[]
   // reject the same item placed twice (the UI prevents it, but this is a public action)
   if (new Set(placements.map((p) => p.itemId)).size !== placements.length) return false;
 
-  // Index every item offered by an active order at this dock → its owning request.
-  // Exclude any degenerate order whose destination IS the dock: its delivery stop would
-  // collide with the pickup stop and mis-credit. (generateRequests never makes these.)
+  // Every item of an active order here, keyed to its order. An order bound for this dock itself is
+  // left out: its drop would collide with the pickup stop (generateRequests never makes one).
   const reqAtDock = s.requests.filter(
     (r) => r.status === 'active' && r.originId === dockId && r.destId !== dockId,
   );
   const owner = new Map<string, { item: PolyominoItem; req: DeliveryRequest }>();
   for (const r of reqAtDock) for (const it of r.items) owner.set(it.id, { item: it, req: r });
 
-  // Drop any placed item that's no longer loadable here — an order that expired or was
-  // taken by another ship mid-pack — and dispatch the valid remainder (the overlay
-  // self-heals too). Bail only if nothing valid is left.
+  // Drop pieces of orders that expired or were taken mid-pack and dispatch the rest; fail only
+  // when nothing valid is left.
   const valid = placements.filter((p) => owner.has(p.itemId));
   if (valid.length === 0) return false;
 
@@ -174,9 +178,8 @@ export function commitLoad(s: GameState, shipId: string, placements: Placement[]
 }
 
 /**
- * Split a total (here, a hold's gross payout) across parts in proportion to `values`, handing the
- * rounding remainder to the largest fractional parts so the shares sum to exactly the total.
- * Deterministic (ties broken by index).
+ * Split a total across parts in proportion to `values`; the rounding remainder goes to the largest
+ * fractional parts (ties by index), so the shares sum to exactly the total.
  */
 export function splitNet(net: number, values: number[]): number[] {
   if (values.length === 0) return [];
@@ -193,11 +196,8 @@ export function splitNet(net: number, values: number[]): number[] {
 }
 
 /**
- * Build a multi-stop delivery route over the lots' distinct destinations, ordered
- * nearest-neighbour from the loading dock (ties broken by id → deterministic). A
- * non-crediting pickup stop at the dock is prepended when the ship isn't already there,
- * so it deadheads in to collect. Per-stop arrival times accrue by cumulative arc length
- * at a single cruise speed (which is why a global routeProgress can place the ship).
+ * A milk-run over the lots' destinations, nearest first from the dock (ties by id), after a pickup
+ * stop when the ship is elsewhere. One speed for every leg, so routeProgress can place the ship.
  */
 function buildMilkRun(s: GameState, ship: Airship, dockId: string, lots: CargoLot[], now: number): Route {
   const from = { x: ship.pos.x, y: ship.pos.y };
@@ -267,9 +267,8 @@ export function bookNpc(s: GameState, offerId: string, dockId: string): string |
 }
 
 /**
- * Scaffold/headless helper: load a single request greedily and dispatch in one call.
- * NOT a player feature — the game is hand-packed. Used by tests and the balance model.
- * Produces a one-lot, one-destination milk-run (behaviourally the old single delivery).
+ * Load one request greedily and dispatch it in one call: a one-stop milk-run for tests and the
+ * balance model, not a player feature.
  */
 export function autoAssign(s: GameState, requestId: string, shipId: string): boolean {
   const req = findRequest(s, requestId);

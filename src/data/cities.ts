@@ -1,12 +1,8 @@
 import type { City, CityId } from '../core/types';
 
 /**
- * The dock catalog — a superset across all levels. A `City` now models a DOCK
- * inside Zybourne City (the fiction is intra-city dispatch). Coordinates are in
- * map units == pixels of the city map (config.MAP_W × MAP_H = 765 × 600), placed
- * over the map's districts. Each level picks a subset via LevelConfig.cityIds;
- * the first id is the fleet's home dock. The map raster is now unlabeled, so each
- * dock's NAME evokes the district it sits in — a station within that part of town.
+ * Every dock across the levels, in map units (765×600); a level takes a subset by LevelConfig.cityIds,
+ * the first being the fleet's home. Each name evokes the district it sits in.
  */
 export const CITIES: readonly City[] = [
   { id: 'loading-bay', name: 'Loading Bay', x: 370, y: 455 }, // the harbor docks — fleet home

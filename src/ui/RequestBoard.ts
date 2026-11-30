@@ -10,9 +10,8 @@ export interface BoardCallbacks {
 }
 
 /**
- * The dock board: orders waiting here now ("Available") + soon-to-arrive ("Incoming"), and an
- * action row — "Load Cargo" with an idle owned ship (free), plus a "Hire ⟨size⟩ §cost" button
- * for each contract hull on offer here (fixed fee, one trip). You pick from the sizes available.
+ * The dock board: orders here now and incoming, with Load Cargo for an idle owned ship and a Hire
+ * button per charter hull on offer (fixed fee, one trip).
  */
 export class RequestBoard {
   readonly el: HTMLElement;

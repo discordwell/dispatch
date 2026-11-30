@@ -75,9 +75,8 @@ export class ResultOverlay {
       : won
         ? `You banked <b>${formatMoney(s.earnings)}</b> — clear of the ${formatMoney(s.config.threshold)} mark.`
         : `You banked <b>${formatMoney(s.earnings)}</b> — short of the ${formatMoney(s.config.threshold)} mark.`;
-    // Shift debrief: turn the bare §take into a readable scorecard. The third chip (on-time
-    // rate) appears only once some order has reached a verdict, so it never reads "0% on time"
-    // on an empty board.
+    // The on-time chip appears once some order has a verdict, so an empty board never reads
+    // "0% on time".
     const sum = summarizeShift(s);
     const chips = [
       `<span class="stat"><b>${sum.delivered}</b> delivered</span>`,
@@ -88,9 +87,8 @@ export class ResultOverlay {
     }
     this.statsEl.innerHTML = chips.join('');
 
-    // Personal best: celebrate beating the standing record, else show the bar to beat. On a
-    // first-ever finish there's no prior record to compare against (and the §take above already
-    // IS the new best), so the line stays empty (collapsed by `.result-best:empty`).
+    // A new best is celebrated, else the bar to beat is shown; a first finish has no prior best,
+    // so the line stays empty (hidden by .result-best:empty).
     const { previous, improved } = opts.best;
     this.bestEl.classList.toggle('new-best', improved && previous != null);
     this.bestEl.innerHTML =

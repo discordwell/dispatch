@@ -14,9 +14,8 @@ export function emptyProgress(): Progress {
 /** Pure: fold a finished shift into progress (unlock next on a win, track best earnings). */
 export function applyResult(p: Progress, levelIndex: number, earnings: number, won: boolean): Progress {
   const best: Record<number, number> = { ...p.best };
-  // Track the TRUE best, including a net loss (a charter's fixed fee can push a shift's earnings
-  // negative — intended). The identity for max is -Infinity, NOT 0: flooring at 0 would record a
-  // §0 "best" no player ever earned, then `compareToBest` would surface that phantom on replay.
+  // A charter's fee can make a shift's take negative, so the floor is -Infinity: a 0 would record
+  // a §0 best no one earned, and compareToBest would show it on replay.
   best[levelIndex] = Math.max(best[levelIndex] ?? -Infinity, earnings);
   const highestUnlocked =
     won && levelIndex >= p.highestUnlocked && levelIndex < MAX_LEVEL
@@ -34,9 +33,8 @@ export interface BestComparison {
 }
 
 /**
- * Pure: compare a shift's earnings to the level's recorded best. Call this with the progress
- * as it stood BEFORE the shift is folded in (i.e. before applyResult/recordResult), so a fresh
- * `improved` reflects beating the *prior* record rather than the one this very shift just set.
+ * Compare a shift's earnings to the level's best. Pass the progress from before the shift is
+ * recorded, so `improved` means it beat the prior record.
  */
 export function compareToBest(prior: Progress, levelIndex: number, earnings: number): BestComparison {
   const previous = prior.best[levelIndex] ?? null;

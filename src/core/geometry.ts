@@ -62,11 +62,8 @@ export function routePolyline(from: Vec2, stops: readonly { pos: Vec2 }[]): Vec2
 }
 
 /**
- * Greedy nearest-neighbour visiting order over `points`, starting from `start`: repeatedly
- * hop to the closest not-yet-visited point. Returns the points reordered (input untouched).
- * Equal-distance ties are broken by `tieKey` ascending, then by input order, so the ordering
- * is fully deterministic — the property the milk-run router relies on. O(n²), which is nothing
- * for the handful of stops a route ever has. An empty / single-point input is returned as-is.
+ * Greedy nearest-neighbour visiting order from `start` (input untouched). Ties go to `tieKey`
+ * ascending, then input order, so a milk-run's route is deterministic.
  */
 export function nearestNeighbourOrder<T extends Vec2>(
   start: Vec2,

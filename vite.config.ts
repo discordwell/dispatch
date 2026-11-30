@@ -7,6 +7,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     target: 'es2022',
+    // Ruling 2026-11-29 (coordinator): the layout rules nest under <html data-layout>; lowering the CSS
+    // for these browsers flattens the nesting, so Safari before 16.5 still gets the phone layouts.
+    cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14'],
     sourcemap: true,
   },
   test: {

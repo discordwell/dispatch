@@ -21,13 +21,8 @@ export interface TickPlan {
 }
 
 /**
- * Pure fixed-timestep accumulator: given the carried-over `acc` and a raw frame delta, decide how
- * many discrete `stepMs` ticks to run. Deterministic and side-effect-free so it can be unit-tested
- * independently of `requestAnimationFrame`. Two guards live here:
- *  - `maxFrameDtMs` clamps a single frame's delta, so a backgrounded tab can't fast-forward the
- *    whole shift in one catch-up frame.
- *  - `maxSteps` caps ticks per frame (the spiral-of-death guard); leftover time stays in `acc`.
- * While paused (`running === false`) no time accrues — `acc` resets to 0 (start screen).
+ * How many `stepMs` ticks a frame's delta buys, leftover carried in `acc`. `maxFrameDtMs` stops a
+ * backgrounded tab fast-forwarding the shift and `maxSteps` caps a frame's ticks; paused, `acc` resets.
  */
 export function planTicks(
   acc: number,

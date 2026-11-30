@@ -10,9 +10,8 @@ export interface ShapeDef {
 const C = (x: number, y: number): Cell => ({ x, y });
 
 /**
- * Polyomino library, tiered by difficulty. Labels are Zybourne-flavored cargo.
- * Higher tiers = larger / more awkward pieces = higher payout (value scales with
- * cell count), but harder to pack tightly.
+ * Polyomino library by difficulty tier: higher tiers are larger, more awkward pieces that pay more
+ * (value scales with cell count) but pack less tightly.
  */
 export const SHAPES: readonly ShapeDef[] = [
   // ── Tier 1: dominoes & trominoes — gentle ──
@@ -42,10 +41,8 @@ export const SHAPES: readonly ShapeDef[] = [
   { id: 'zigzag', label: 'Zigzag Manifold', tier: 4, cells: [C(0, 0), C(1, 0), C(1, 1), C(1, 2), C(2, 2)] },
   { id: 'escapement', label: 'Escapement', tier: 4, cells: [C(1, 0), C(2, 0), C(0, 1), C(1, 1), C(1, 2)] },
   { id: 'aether-cell', label: 'Aether Cell', tier: 4, cells: [C(0, 0), C(0, 1), C(1, 1), C(1, 2), C(2, 2)] },
-  // The I- and V-pentominoes — the two free pentominoes the library was missing, so the gnarly
-  // tier now spans all twelve (guarded by tests/shapes.test). The Drive Shaft (1×5 straight) needs
-  // a five-long run of cells, so it only fits a Hauler/Leviathan — a deliberate "big cargo wants a
-  // big hull" wrinkle for the late levels (tier 4 lives only in L4–L5, which fly those hulls).
+  // I and V complete the twelve free pentominoes (tests/shapes.test). The 1×5 Drive Shaft fits only a
+  // Hauler or Leviathan, the hulls of L4–L5 where tier 4 lives: big cargo wants a big hull.
   { id: 'drive-shaft', label: 'Drive Shaft', tier: 4, cells: [C(0, 0), C(1, 0), C(2, 0), C(3, 0), C(4, 0)] },
   { id: 'gantry-arm', label: 'Gantry Arm', tier: 4, cells: [C(0, 0), C(0, 1), C(0, 2), C(1, 2), C(2, 2)] },
 ] as const;

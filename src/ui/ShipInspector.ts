@@ -15,6 +15,8 @@ export class ShipInspector {
   private sub: HTMLElement;
   private body: HTMLElement;
   private shipId = '';
+  // what the card shows now: it is rebuilt only when that changes, or a press held across frames is lost
+  private shown = '';
 
   constructor(parent: HTMLElement, private cb: { onSend: (shipId: string) => void }) {
     const el = document.createElement('div');
@@ -49,8 +51,7 @@ export class ShipInspector {
     this.shipId = shipId;
     const nameOf = (id: string | null) => (id ? (s.cities.find((c) => c.id === id)?.name ?? id) : '—');
 
-    this.title.innerHTML = `<span class="livery" style="background:${liveryOf(s, ship)}"></span>${ship.shipClass}`;
-    this.sub.textContent = ship.owned ? 'your airship' : 'booked charter';
+    const title = `<span class="livery" style="background:${liveryOf(s, ship)}"></span>${ship.shipClass}`;
 
     const rows: Array<[string, string]> = [
       ['Status', STATUS_LABEL[ship.status] ?? ship.status],
@@ -77,9 +78,14 @@ export class ShipInspector {
       ship.owned && ship.status === 'idle'
         ? `<div class="inspect-actions"><button class="btn secondary" data-send>Send to dock…</button></div>`
         : '';
-    this.body.innerHTML =
+    const body =
       rows
         .map(([k, v]) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`)
         .join('') + send;
+    if (title + body === this.shown) return;
+    this.shown = title + body;
+    this.title.innerHTML = title;
+    this.sub.textContent = ship.owned ? 'your airship' : 'booked charter';
+    this.body.innerHTML = body;
   }
 }

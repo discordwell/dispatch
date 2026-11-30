@@ -1,7 +1,5 @@
-/* ---------------------------------------------------------------------------
-   Design tokens — painterly steampunk palette + type.
-   Warm sepia ground, brushed brass, verdigris accents, parchment panels.
-   --------------------------------------------------------------------------- */
+/* Design tokens: painterly steampunk palette and type. Warm sepia ground, brushed brass,
+   verdigris accents, parchment panels. */
 :root {
   /* Ground / shadow */
   --sepia-0: #160f08;

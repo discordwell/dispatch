@@ -1,11 +1,8 @@
 import type { GameState, RequestStatus } from './types';
 
 /**
- * A post-shift performance breakdown, derived purely from the final GameState — no extra
- * bookkeeping during the sim. Every order's terminal status at the bell tells the story:
- * `delivered` reached its dock, `expired` lapsed on the clock, `assigned` was still aboard a
- * ship in flight when time ran out, `active` was posted but never picked up. Used by the
- * result screen to turn a bare §earnings into a readable debrief ("12 delivered · 3 expired").
+ * The result screen's debrief, from each order's status at the bell: delivered, expired, still
+ * aboard a ship in flight (`assigned`), or never picked up (`active`).
  */
 export interface ShiftSummary {
   /** Orders that reached their destination (their value is banked). */

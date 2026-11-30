@@ -21,6 +21,8 @@
 
 .panel-head {
   display: flex;
+  flex-wrap: wrap; /* in a narrow column the label goes under the name, whole */
+  column-gap: 10px;
   align-items: baseline;
   justify-content: space-between;
   padding: 12px 16px 10px;
@@ -44,6 +46,7 @@
   vertical-align: 0.05em;
 }
 .panel-sub {
+  white-space: nowrap;
   font-size: 0.62rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -402,15 +405,15 @@
   font-weight: 600;
 }
 
-/* Phones: the dock board and ship card open as a sheet under the map, not over it. */
-@media (max-width: 640px) and (orientation: portrait) {
+/* Upright: the dock board and ship card open as a sheet under the map, not over it. */
+:where([data-layout='upright']) {
   .panel {
     top: auto;
     left: 6px;
     right: 6px;
     bottom: 6px;
     width: auto;
-    max-height: 46dvh;
+    max-height: min(46dvh, calc(100dvh - var(--map-bottom, 0px) - 12px));
     border-radius: 10px;
   }
   .panel-foot .btn,
@@ -423,8 +426,9 @@
   .reposition-banner {
     font-size: 0.75rem;
   }
+  /* under the map, where it hides no dock, plate or mute button */
   .reposition-banner {
-    top: 72px;
+    top: calc(var(--map-bottom, 0px) + 8px);
     width: max-content;
     max-width: calc(100vw - 24px);
   }
@@ -453,8 +457,8 @@
   }
 }
 
-/* A phone on its side: the board and ship card fill the column under the HUD, beside the map. */
-@media (max-height: 500px) and (orientation: landscape) {
+/* Sideways: the board and ship card fill the column under the HUD, beside the map. */
+:where([data-layout='sideways']) {
   .panel {
     top: calc(var(--hud-bottom, 64px) + 6px);
     right: 6px;
@@ -480,11 +484,14 @@
   .reposition-banner {
     font-size: 0.75rem;
   }
+  /* at the foot of the column, under the ship card: the map's foot has docks' plates and the mute button */
   .reposition-banner {
     top: auto;
-    bottom: 10px;
-    left: calc((100vw - var(--side-w)) / 2);
-    width: max-content;
-    max-width: calc(100vw - var(--side-w) - 80px);
+    bottom: 12px;
+    left: auto;
+    right: 12px;
+    transform: none;
+    width: calc(var(--side-w) - 12px);
+    text-align: center;
   }
 }

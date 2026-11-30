@@ -12,6 +12,10 @@
 .pack-overlay.show {
   display: flex;
 }
+/* opened centred, then held by its top (PackingOverlay.anchor) */
+.pack-overlay.anchored {
+  align-items: flex-start;
+}
 
 .pack-frame {
   width: min(900px, 95vw);
@@ -52,13 +56,23 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1;
+  min-width: 0;
 }
+/* one row of ships however many (it scrolls sideways), kept from opening (renderShipSelect), so a ship
+   landing mid-pack never pushes the hold down */
 .ship-select {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ship-select::-webkit-scrollbar {
+  display: none;
 }
 .ship-chip {
+  flex: none;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 0.66rem;
   letter-spacing: 0.02em;
@@ -80,6 +94,9 @@
   background: linear-gradient(180deg, var(--brass-3), var(--brass-1));
   border-color: var(--brass-0);
   font-weight: 700;
+}
+.ship-chip.spacer {
+  visibility: hidden;
 }
 
 .pack-head .clock-wrap {
@@ -212,6 +229,7 @@
   gap: 4px 16px;
 }
 .pack-readout b {
+  display: inline-block;
   color: var(--brass-0);
 }
 
@@ -348,18 +366,9 @@
     font-size: 0.75rem;
   }
   .ship-chip {
-    flex: none;
     min-height: 36px;
-    white-space: nowrap;
-  }
-  /* one sideways row of ships, however many, so the hold stays on screen */
-  .pack-head-left {
-    flex: 1;
-    min-width: 0;
   }
   .ship-select {
-    flex-wrap: nowrap;
-    overflow-x: auto;
     padding-bottom: 2px;
   }
   .pack-main {
@@ -449,8 +458,6 @@
     font-size: 1.1rem;
   }
   .pack-head-left {
-    flex: 1;
-    min-width: 0;
     flex-direction: row;
     align-items: center;
     gap: 10px;
@@ -459,14 +466,10 @@
     flex: none;
   }
   .ship-select {
-    flex-wrap: nowrap;
-    overflow-x: auto;
     min-width: 0;
   }
   .ship-chip {
-    flex: none;
     min-height: 32px;
-    white-space: nowrap;
     font-size: 0.75rem;
   }
   .pack-head .hold,

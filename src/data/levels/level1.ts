@@ -1,9 +1,8 @@
 import type { LevelConfig } from '../../core/types';
 
 /**
- * Level 1 — ♠ "The Morning Mail". Tutorialish: one Hauler, eight docks, gentle
- * shapes (tiers 1–2), generous expiries, a forgiving threshold. The concrete,
- * tuned level; 2–5 escalate purely via data.
+ * Level 1 — ♠ "The Morning Mail": one Hauler, eight docks, gentle shapes, long expiries and a
+ * forgiving threshold. Levels 2–5 escalate through data alone.
  */
 export const level1: LevelConfig = {
   index: 1,

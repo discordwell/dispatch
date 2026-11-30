@@ -1,5 +1,5 @@
-// On a desk the dock board opens in its own column beside the map: with a board open on the
-// busiest shift, every dock can still be seen and pressed. Run at a desk size such as 1440x900.
+// With a board open on the busiest shift, every dock can still be seen and pressed. Run on desks
+// (1440x900, and the narrow 1024x768 and 620x560) and on a tablet held upright (768x1024).
 import { assert, dockPoint, hiddenDocks, press, startShift } from './lib.mjs';
 
 export default async ({ page, url }) => {

@@ -1,6 +1,5 @@
-// On a phone held sideways the map takes the full height beside a column holding the HUD and,
-// when a dock is pressed, its board: no dock sits under either. Run with --mobile at a sideways
-// size such as 844x390 or 667x375 (phone-dispatch checks the hold screen at the same sizes).
+// On a phone held sideways the map takes the full height beside the HUD's column, where a pressed
+// dock's board opens; no dock sits under either. Run with --mobile at 844x390 or 667x375.
 import { assert, dockPoint, hiddenDocks, press, startShift } from './lib.mjs';
 
 export default async ({ page, url }) => {
