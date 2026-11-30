@@ -150,6 +150,7 @@ export class PackingOverlay {
     this.open_ = true;
     this.el.classList.add('show');
     this.anchor();
+    this.revealActiveChip();
   }
 
   close(): void {
@@ -232,11 +233,17 @@ export class PackingOverlay {
       this.shipSelectEl.innerHTML = ships
         .map((sh) => chip(sh, `class="ship-chip ${sh.id === activeId ? 'active' : ''}" data-ship="${sh.id}"`))
         .join('');
+      if (this.open_) this.revealActiveChip();
     } else {
       // An unseen chip holds the row's place while a ship may still land, so its chips never push the hold down.
       const own = ships[0];
       this.shipSelectEl.innerHTML = more && own ? chip(own, 'class="ship-chip spacer" tabindex="-1" aria-hidden="true"') : '';
     }
+  }
+
+  /** The row scrolls sideways: keep the loading ship's chip in it, to tell it from a hull of the same class. */
+  private revealActiveChip(): void {
+    this.shipSelectEl.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   /** A contract hull: the readout adds its fee and the net. */

@@ -1,5 +1,5 @@
-// On a phone the whole hold screen fits (hold, every manifest price and readout figure, Load & Dispatch)
-// with one ship or five, own or hired, and a tapped load flies. Run with --mobile at the device's size and at 390x844.
+// On a phone the whole hold screen fits (hold, the loading ship's chip, every manifest price and readout figure,
+// Load & Dispatch) with one ship or five, own or hired, and a tapped load flies. Run on phones and narrow windows.
 import { assert, cellPoint, dockPoint, openFirstLoad, placeOne, press, pressEl, startShift } from './lib.mjs';
 
 async function offscreen(page) {
@@ -14,6 +14,8 @@ async function offscreen(page) {
     const out = [];
     if (!inside(document.querySelector('.pack-grid'))) out.push('the hold');
     if (!inside(document.querySelector('[data-act="commit"]'))) out.push('Load & Dispatch');
+    const active = document.querySelector('.ship-chip.active');
+    if (active && !inside(active)) out.push("the loading ship's chip");
     const strip = document.querySelector('.tray-list');
     for (const v of document.querySelectorAll('.tray-piece .t-val')) {
       v.scrollIntoView({ block: 'nearest', inline: 'nearest' });
