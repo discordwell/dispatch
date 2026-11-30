@@ -423,8 +423,9 @@
   .reposition-banner {
     font-size: 0.75rem;
   }
+  /* under the map, where it hides no dock, plate or mute button */
   .reposition-banner {
-    top: 72px;
+    top: calc(var(--map-bottom, 0px) + 8px);
     width: max-content;
     max-width: calc(100vw - 24px);
   }
@@ -480,12 +481,14 @@
   .reposition-banner {
     font-size: 0.75rem;
   }
-  /* centred in the strip between the mute button (10 + 40 px) and the column */
+  /* at the foot of the column, under the ship card: the map's foot has docks' plates and the mute button */
   .reposition-banner {
     top: auto;
-    bottom: 10px;
-    left: calc((100vw - var(--side-w) + 50px) / 2);
-    width: max-content;
-    max-width: calc(100vw - var(--side-w) - 62px);
+    bottom: 12px;
+    left: auto;
+    right: 12px;
+    transform: none;
+    width: calc(var(--side-w) - 12px);
+    text-align: center;
   }
 }
